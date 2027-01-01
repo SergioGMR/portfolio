@@ -1699,6 +1699,82 @@ export async function verifyNotFoundOutput(html: string): Promise<void> {
     )
   await verifyHeadPreamble(html, '404')
   await verifyContentSecurityPolicy(html, '404')
+  if (snapshot.localizedLanguages.length)
+    throw new Error('404 bilingual content must be visible together')
+
+  const messages: { lang: string | null; href: string | null; text: string }[] =
+    []
+  const exits: typeof messages = []
+  const imageAlts: (string | null)[] = []
+  let active: (typeof messages)[number] | undefined
+  let hiddenDepth = 0
+
+  await new HTMLRewriter()
+    .on(
+      'script, style, template, noscript, [hidden], [inert], [aria-hidden="true"]',
+      {
+        element(element) {
+          if (VOID_ELEMENTS.has(element.tagName)) return
+          hiddenDepth += 1
+          element.onEndTag(() => {
+            hiddenDepth -= 1
+          })
+        },
+      },
+    )
+    .on('main h1 > [lang], main a', {
+      element(element) {
+        if (hiddenDepth > 0) return
+        const previous = active
+        active = {
+          lang: element.getAttribute('lang'),
+          href: element.getAttribute('href'),
+          text: '',
+        }
+        const entries = element.tagName === 'a' ? exits : messages
+        entries.push(active)
+        element.onEndTag(() => {
+          active = previous
+        })
+      },
+      text(text) {
+        if (hiddenDepth === 0 && active) active.text += text.text
+      },
+    })
+    .on('main img', {
+      element(element) {
+        imageAlts.push(element.getAttribute('alt'))
+      },
+    })
+    .transform(new Response(html))
+    .text()
+
+  if (
+    messages.length !== 2 ||
+    !['es', 'en'].every((lang) =>
+      messages.some((message) => message.lang === lang && message.text.trim()),
+    )
+  )
+    throw new Error(
+      '404 bilingual heading: expected Spanish and English messages',
+    )
+
+  const homes = [
+    ['es', '/'],
+    ['en', '/en'],
+  ] as const
+  if (
+    exits.length !== homes.length ||
+    !homes.every(([lang, href]) =>
+      exits.some(
+        (exit) => exit.lang === lang && exit.href === href && exit.text.trim(),
+      ),
+    )
+  )
+    throw new Error('404 home links: expected Spanish / and English /en')
+
+  if (imageAlts.length !== 1 || imageAlts[0] !== '')
+    throw new Error('404 decorative avatar: expected one image with empty alt')
 }
 
 // `site.ts` imports the profile, but only at build time: a client script that

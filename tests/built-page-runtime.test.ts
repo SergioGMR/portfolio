@@ -3348,15 +3348,73 @@ describe('compiled case-study, legal and 404 pages', () => {
     })
   }
 
-  test('keeps the 404 content and gives its link a 44px target', () => {
-    const { browser } = openBuiltPage('/404.html', 'en')
-    expect(normalize(browser.document.querySelector('h1')?.textContent)).toBe(
-      'Page not found',
+  test('ships a bilingual 404 with matching 48px exits and no JavaScript required', () => {
+    const browser = new Window({
+      url: 'https://sgmr.dev/missing',
+      settings: {
+        disableJavaScriptEvaluation: true,
+        disableJavaScriptFileLoading: true,
+        disableCSSFileLoading: true,
+      },
+    })
+    windows.push(browser)
+    browser.document.write(artifact('/404'))
+    const document = browser.document
+    const main = document.querySelector('main')!
+    const headings = document.querySelectorAll('h1')
+    expect(headings).toHaveLength(1)
+    expect(normalize(headings[0]?.textContent)).toBe(
+      'Página no encontrada Page not found',
     )
-    const link = browser.document.querySelector('main a[href="/"]')!
-    expect(normalize(link.textContent)).toBe('Go back home')
-    expect(link.className).toMatch(/\bmin-h-(?:11|12|13)\b/)
-    expect(browser.document.querySelectorAll('h1')).toHaveLength(1)
+    const messages = Array.from(headings[0]!.querySelectorAll('[lang]'))
+    expect(
+      messages.map((message) => [
+        message.getAttribute('lang'),
+        normalize(message.textContent),
+      ]),
+    ).toEqual([
+      ['es', 'Página no encontrada'],
+      ['en', 'Page not found'],
+    ])
+    const links = Array.from(main.querySelectorAll('a'))
+    expect(
+      links.map((link) => [
+        link.getAttribute('lang'),
+        link.getAttribute('href'),
+        normalize(link.textContent),
+      ]),
+    ).toEqual([
+      ['es', '/', 'Inicio en español'],
+      ['en', '/en', 'Home in English'],
+    ])
+    for (const link of links)
+      expect(link.classList.contains('min-h-12')).toBe(true)
+    expect(main.querySelector('img')?.getAttribute('alt')).toBe('')
+    for (const text of [...messages, ...links])
+      expect(text.closest('[hidden], [inert], [aria-hidden="true"]')).toBeNull()
+    expect(main.querySelector('[data-lang-content]')).toBeNull()
+    expect(
+      document.querySelector('meta[name="robots"]')?.getAttribute('content'),
+    ).toBe('noindex, follow')
+    expect(
+      document.querySelector(
+        'link[rel="canonical"], link[rel="alternate"], script[type="application/ld+json"]',
+      ),
+    ).toBeNull()
+  })
+
+  test('uses the localized AceZone terms dates with lowercase enero', () => {
+    for (const [path, locale, date] of [
+      ['/acezone/tos', 'es', 'Última actualización: 14 de enero de 2026'],
+      ['/en/acezone/tos', 'en', 'Last updated: January 14, 2026'],
+    ] as const) {
+      const { browser } = openBuiltPage(path, locale)
+      expect(
+        normalize(
+          browser.document.querySelector('.prose-tos .date')?.textContent,
+        ),
+      ).toBe(date)
+    }
   })
 
   test('uses the display face for the legal headings and keeps one H1', () => {

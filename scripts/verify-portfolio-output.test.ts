@@ -33,6 +33,7 @@ import {
   verifyContentSecurityPolicy,
   verifyHeadPreamble,
   verifyHtmlOutput,
+  verifyNotFoundOutput,
 } from './verify-portfolio-output'
 
 const projectRoot = new URL('../', import.meta.url)
@@ -276,6 +277,67 @@ function moveMarkupToBody(html: string, markup: string): string {
   return html.replace(markup, '').replace('</body>', `${markup}</body>`)
 }
 
+const notFoundFixture = `<!doctype html><html lang="es"><head>${headPreamble}${cspMeta()}<title>404</title><meta name="robots" content="noindex, follow"></head><body><main>
+  <img src="/sergio-morales-avatar.png" alt="">
+  <h1><span lang="es">Página no encontrada</span> <span lang="en">Page not found</span></h1>
+  <a lang="es" href="/">Inicio en español</a>
+  <a lang="en" href="/en">Home in English</a>
+</main></body></html>`
+
+describe('404 bilingual content', () => {
+  test('accepts both static languages with their own home links', async () => {
+    await verifyNotFoundOutput(notFoundFixture)
+  })
+
+  for (const [label, change, error] of [
+    [
+      'links to the other language',
+      (html: string) =>
+        html.replace('lang="en" href="/en"', 'lang="en" href="/"'),
+      '404 home links',
+    ],
+    [
+      'omits the language of a link',
+      (html: string) => html.replace('lang="en" href="/en"', 'href="/en"'),
+      '404 home links',
+    ],
+    [
+      'omits the language of a heading message',
+      (html: string) => html.replace('<span lang="es">', '<span>'),
+      '404 bilingual heading',
+    ],
+    [
+      'hides an exit in a template',
+      (html: string) =>
+        html.replace(
+          '<a lang="en" href="/en">Home in English</a>',
+          '<template><a lang="en" href="/en">Home in English</a></template>',
+        ),
+      '404 home links',
+    ],
+    [
+      'hides a language behind the language toggle',
+      (html: string) =>
+        html.replace(
+          '<span lang="es">',
+          '<span lang="es" data-lang-content="es">',
+        ),
+      '404 bilingual content',
+    ],
+    [
+      'repeats the error in the avatar alternative text',
+      (html: string) => html.replace('alt=""', 'alt="404"'),
+      '404 decorative avatar',
+    ],
+  ] as const) {
+    test(`rejects a 404 that ${label}`, async () => {
+      expect(
+        await rejectionOf(verifyNotFoundOutput(change(notFoundFixture))),
+      ).toContain(error)
+    })
+  }
+})
+
 describe('home Manfred profile in output', () => {
   for (const [locale, html] of [
     ['es', validHtml],
@@ -417,10 +479,7 @@ async function runVerifier(
       ],
     }),
   )
-  await writeFile(
-    join(fixtureRoot, 'dist', '404.html'),
-    `<!doctype html><html lang="en"><head>${headPreamble}${cspMeta()}<title>Not Found</title><meta name="robots" content="noindex, follow"></head><body><h1>Not Found</h1></body></html>`,
-  )
+  await writeFile(join(fixtureRoot, 'dist', '404.html'), notFoundFixture)
   for (const card of ['og.jpg', 'og-en.jpg'])
     await copyFile(
       new URL(`../public/${card}`, import.meta.url),
