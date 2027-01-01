@@ -3,6 +3,7 @@ import { getAlternatePaths, getLanguage } from '@/lib/site'
 import LangText from '@/components/LangText.astro'
 import { Image } from 'astro:assets'
 import { PROFESSIONAL_PROFILE } from '@/lib/professional-profile'
+import { projectRowText } from '@/lib/project-text'
 
 import todoLuxImg from '@/assets/experience/todo-lux.avif'
 import basuralezaImg from '@/assets/experience/basuraleza.avif'
@@ -12,8 +13,12 @@ import tvradarImg from '@/assets/projects/tvradar.webp'
 import uploadimgImg from '@/assets/projects/uploadimg.webp'
 import uploadimgDesktopImg from '@/assets/projects/uploadimg-desktop.webp'
 import wattlyImg from '@/assets/projects/wattly.webp'
+import rickYMauImg from '@/assets/projects/rick-y-mau.webp'
+import calimaImg from '@/assets/projects/calima.webp'
 
 const projectImages = {
+  'rick-y-mau': rickYMauImg,
+  calima: calimaImg,
   jauntjar: jauntjarImg,
   'todo-lux': todoLuxImg,
   basuraleza: basuralezaImg,
@@ -26,6 +31,8 @@ const projectImages = {
 
 const projects = PROFESSIONAL_PROFILE.projects
 const locale = getLanguage(Astro.url.pathname)
+const LEAD_IMAGE_SIZES =
+  '(min-width: 1280px) 615px, (min-width: 1024px) calc((100vw - 9.5rem) * 0.54545), (min-width: 768px) calc((100vw - 5rem) * 0.54545), (min-width: 640px) calc(100vw - 3rem), calc(100vw - 2rem)'
 ---
 
 <section id="proyectos" class="min-w-0">
@@ -52,61 +59,103 @@ const locale = getLanguage(Astro.url.pathname)
   </div>
 
   <ol role="list" class="border-foreground min-w-0 border-y">
-    {projects.map((project, index) => (
-      <li
-        data-animate="reveal-up"
-        data-animate-delay={`${index * 80}ms`}
-        class="border-border not-first:border-t"
-      >
-        <a
-          href={getAlternatePaths(`/proyectos/${project.id}`)[locale]}
-          class="group grid min-h-11 min-w-0 grid-cols-[minmax(0,1fr)_6.5rem] gap-x-3.5 gap-y-2 py-4 sm:grid-cols-[minmax(0,1fr)_11rem] sm:gap-x-8 sm:py-6 lg:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,1.6fr)_11rem_1.5rem] lg:items-center"
-        >
-          <div class="col-start-1 row-start-1 flex items-baseline gap-2.5 lg:contents">
+    {projects.map((project, index) => {
+      const isLead = project.id === 'rick-y-mau'
+
+      return (
+        <li data-animate="reveal-up" class="border-border not-first:border-t">
+          <a
+            href={getAlternatePaths(`/proyectos/${project.id}`)[locale]}
+            class:list={[
+              'group grid min-h-11 min-w-0 gap-x-3.5 gap-y-2 py-4 sm:gap-x-8 sm:py-6',
+              isLead
+                ? 'grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] md:grid-rows-[1fr_auto_auto_1fr] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_1.5rem]'
+                : 'grid-cols-[minmax(0,1fr)_6.5rem] lg:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,1.6fr)_11rem_1.5rem] lg:items-center',
+            ]}
+          >
+            <div
+              class:list={[
+                'col-start-1 row-start-1 flex items-baseline gap-2.5',
+                isLead ? 'md:row-start-2 lg:gap-4' : 'self-center lg:contents',
+              ]}
+            >
+              <span
+                data-row-number
+                class="text-muted-foreground font-mono text-xs lg:text-sm"
+                aria-hidden="true"
+              >
+                {String(index + 1).padStart(2, '0')}
+              </span>
+              <h3
+                class:list={[
+                  'font-display text-foreground group-hover:text-primary leading-[1.1] font-semibold tracking-[-0.03em] transition-colors',
+                  isLead
+                    ? 'text-[1.75rem] sm:text-[2rem] lg:text-[2.5rem]'
+                    : 'text-2xl sm:text-[1.75rem] lg:text-[2rem] xl:text-[2.125rem]',
+                ]}
+              >
+                <LangText es={project.title.es} en={project.title.en} />
+              </h3>
+            </div>
+
+            <div
+              class:list={[
+                'col-start-1 row-start-2 min-w-0',
+                isLead
+                  ? 'md:row-start-3'
+                  : 'col-span-2 lg:col-span-1 lg:col-start-3 lg:row-start-1',
+              ]}
+            >
+              <p class="text-foreground/85 text-[0.9375rem] leading-[1.45] sm:text-base sm:leading-normal">
+                <LangText
+                  es={projectRowText(project, 'es')}
+                  en={projectRowText(project, 'en')}
+                />
+              </p>
+              <p class="text-muted-foreground mt-1.5 font-mono text-xs sm:mt-2 sm:text-[0.8125rem]">
+                {project.technologies.slice(0, 4).join('\u00a0· ')}
+              </p>
+            </div>
+
+            <Image
+              src={
+                projectImages[project.imageKey as keyof typeof projectImages]
+              }
+              alt=""
+              class:list={[
+                'border-border w-full border',
+                isLead
+                  ? 'col-start-1 row-start-3 h-auto min-w-0 md:col-start-2 md:row-span-4 md:row-start-1 md:self-center'
+                  : 'col-start-2 row-start-1 aspect-[15/8] self-start object-cover lg:col-start-4 lg:self-center',
+              ]}
+              loading="lazy"
+              decoding="async"
+              format="avif"
+              quality={78}
+              widths={
+                isLead ? [320, 480, 640, 960, 1200] : [104, 176, 208, 352]
+              }
+              width={isLead ? 1200 : 352}
+              height={isLead ? 640 : 188}
+              sizes={
+                isLead ? LEAD_IMAGE_SIZES : '(min-width: 1024px) 176px, 104px'
+              }
+            />
+
             <span
-              data-row-number
-              class="text-muted-foreground font-mono text-xs lg:text-sm"
+              data-row-arrow
+              class:list={[
+                'text-foreground group-hover:text-primary hidden text-[1.375rem] transition-transform duration-200 group-hover:translate-x-1 lg:block lg:text-right',
+                isLead &&
+                  'lg:col-start-3 lg:row-span-4 lg:row-start-1 lg:self-center',
+              ]}
               aria-hidden="true"
             >
-              {String(index + 1).padStart(2, '0')}
+              →
             </span>
-            <h3 class="font-display text-foreground group-hover:text-primary text-2xl leading-[1.1] font-semibold tracking-[-0.03em] transition-colors sm:text-[1.75rem] lg:text-[2rem] xl:text-[2.125rem]">
-              <LangText es={project.title.es} en={project.title.en} />
-            </h3>
-          </div>
-
-          <div class="col-start-1 row-start-2 min-w-0 lg:col-start-3 lg:row-start-1">
-            <p class="text-foreground/85 line-clamp-3 text-[0.9375rem] leading-[1.45] sm:line-clamp-none sm:text-base sm:leading-normal">
-              <LangText es={project.summary.es} en={project.summary.en} />
-            </p>
-            <p class="text-muted-foreground mt-1.5 font-mono text-xs sm:mt-2 sm:text-[0.8125rem]">
-              {project.technologies.slice(0, 4).join('\u00a0· ')}
-            </p>
-          </div>
-
-          <Image
-            src={projectImages[project.imageKey as keyof typeof projectImages]}
-            alt=""
-            class="border-border col-start-2 row-span-2 row-start-1 aspect-[15/8] w-full self-start border object-cover lg:col-start-4 lg:row-span-1 lg:self-center"
-            loading="lazy"
-            decoding="async"
-            format="avif"
-            quality={78}
-            widths={[104, 176, 208, 352]}
-            width={352}
-            height={188}
-            sizes="(min-width: 640px) 176px, 104px"
-          />
-
-          <span
-            data-row-arrow
-            class="text-foreground group-hover:text-primary hidden text-[1.375rem] transition-transform duration-200 group-hover:translate-x-1 lg:block lg:text-right"
-            aria-hidden="true"
-          >
-            →
-          </span>
-        </a>
-      </li>
-    ))}
+          </a>
+        </li>
+      )
+    })}
   </ol>
 </section>

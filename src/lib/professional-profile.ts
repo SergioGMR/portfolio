@@ -24,9 +24,20 @@ export interface Experience {
 export interface CaseStudyProject {
   readonly id: string
   readonly kind: 'case-study'
+  /**
+   * Last significant change of the project page (`YYYY-MM-DD`). A new neighbour
+   * link or position number alone does not count as a change.
+   */
+  readonly updatedAt: string
   readonly title: Localized<string>
   /** What the project is, as the SEO title states it ("Aplicación web con React"). */
   readonly titleFocus: Localized<string>
+  /**
+   * What the project is: a short lowercase noun phrase with its article ("un
+   * juego gratis de lógica y misterio para el navegador"), with no full stop.
+   * `project-text.ts` builds the visible sentences from it.
+   */
+  readonly definition: Localized<string>
   readonly summary: Localized<string>
   readonly tasks: Localized<readonly string[]>
   readonly problem: Localized<string>
@@ -37,6 +48,13 @@ export interface CaseStudyProject {
   readonly evidenceUrl: string
   readonly imageKey: string
   readonly experienceIds: readonly string[]
+  /** Set only for games: what the structured data states about a VideoGame. */
+  readonly game?: {
+    readonly platform: string
+    readonly playMode: 'SinglePlayer' | 'MultiPlayer'
+    /** The only language the game itself is in, whatever the page locale. */
+    readonly language: Locale
+  }
 }
 
 export type Project = CaseStudyProject
@@ -83,6 +101,7 @@ export interface ProfessionalProfile {
     readonly github: string
     readonly linkedin: string
     readonly twitter: string
+    readonly manfred: string
     readonly mail: string
   }
   readonly cvUrls: Localized<string>
@@ -226,15 +245,147 @@ function getExperienceTasks(id: string): Localized<readonly string[]> {
   return experience.responsibilities
 }
 
-const projects: readonly Project[] = [
+/** One record per project; its id and date also feed the sitemap. */
+export const PROJECTS = [
+  {
+    id: 'rick-y-mau',
+    kind: 'case-study',
+    updatedAt: '2026-12-31',
+    title: { es: 'Rick y Mau', en: 'Rick y Mau' },
+    titleFocus: { es: 'Desarrollo con Laravel', en: 'Laravel development' },
+    definition: {
+      es: 'el sistema de pedidos de una hamburguesería de Arucas',
+      en: 'the ordering system of a burger restaurant in Arucas',
+    },
+    summary: {
+      es: 'Conecté la web, la cocina y el mostrador para seguir cada pedido hasta la recogida.',
+      en: 'I connected online orders to the kitchen and counter, from payment to pickup.',
+    },
+    tasks: {
+      es: [
+        'Carta con categorías, variantes y personalización de cada producto',
+        'Pedido online con pago con tarjeta y recogida en el local',
+        'TPV web para el mostrador',
+        'Pantalla de cocina en tiempo real',
+        'Backoffice para la carta, los pedidos y la operación diaria',
+        'Pruebas unitarias, de integración y de navegador con Pest',
+      ],
+      en: [
+        'Menu with categories, variants, and customization of each product',
+        'Online ordering with card payment and store pickup',
+        'Web POS for the counter',
+        'Real-time kitchen display',
+        'Backoffice for the menu, orders, and daily operations',
+        'Unit, integration, and browser tests with Pest',
+      ],
+    },
+    problem: {
+      es: 'En cocina tienen que ver los cambios que pidió el cliente al elegir su hamburguesa. En el mostrador necesitan saber cuándo está listo el pedido entero para entregarlo.',
+      en: 'The kitchen needs to see how the customer customized their burger. The counter staff need to know when the entire order is ready to hand over.',
+    },
+    responsibility: {
+      es: 'Desarrollé por mi cuenta la web pública, el TPV, la pantalla de cocina y el backoffice. También diseñé la base de datos y desplegué la aplicación.',
+      en: 'I built the public website, the point-of-sale system (POS), the kitchen display, and the back office on my own. I also designed the database and deployed the application.',
+    },
+    solution: {
+      es: 'Pides una hamburguesa sin cebolla y unas patatas. Pagas con tarjeta en la web y el pedido aparece en la pantalla de cocina con la indicación «sin cebolla». En cocina marcan cada producto al terminarlo. Cuando los dos están hechos, el TPV del mostrador indica que el pedido completo se puede recoger.',
+      en: 'You order a burger without onions and a side of fries. After you pay by card online, the kitchen display shows the order with “no onions” on the burger. The kitchen marks off each item as it’s finished. Once both are done, the counter’s POS shows the whole order as ready for pickup.',
+    },
+    result: {
+      es: 'La web de rickymau.com, el TPV y la pantalla de cocina comparten los mismos datos en Laravel. El backoffice permite gestionar la carta y los pedidos.',
+      en: 'The website at rickymau.com, the POS, and the kitchen display share data in one Laravel application. Staff use the back office to manage the menu and orders.',
+    },
+    technologies: [
+      'Laravel 13',
+      'PHP 8.4',
+      'Livewire 4',
+      'FilamentPHP',
+      'Laravel Reverb',
+      'PostgreSQL',
+      'Redis',
+      'Tailwind CSS 4',
+      'Vite',
+      'Pest',
+      'Playwright',
+    ],
+    evidenceUrl: 'https://rickymau.com/',
+    imageKey: 'rick-y-mau',
+    experienceIds: [],
+  },
+  {
+    id: 'calima',
+    kind: 'case-study',
+    updatedAt: '2026-12-24',
+    title: { es: 'Calima', en: 'Calima' },
+    titleFocus: { es: 'Juego web con Astro', en: 'Astro web game' },
+    definition: {
+      es: 'un juego gratis de lógica y misterio para el navegador',
+      en: 'a free logic and mystery game for the browser, in Spanish',
+    },
+    summary: {
+      es: 'Ocho casos, uno por isla canaria, que se resuelven razonando, sin adivinar.',
+      en: 'Eight cases, one for each Canary Island, solved by reasoning and never by guessing.',
+    },
+    tasks: {
+      es: [
+        'Pistas modeladas como datos: la frase y la lógica salen del mismo objeto',
+        'Dos solucionadores que comprueban que cada caso tiene una sola solución y no obliga a adivinar',
+        'Ayuda por pasos: primero dónde mirar, después por qué y, al final, la jugada',
+        'Desenlaces guardados en el servidor, con una compilación que falla si se filtran',
+        'Pixel art dibujado por código en canvas',
+        'Pruebas de reglas, casos, servidor y web compilada con Vitest',
+      ],
+      en: [
+        'Clues modeled as data: the sentence and the logic come from the same object',
+        'Two solvers that check that every case has a single solution and never requires a guess',
+        'Step-by-step help: first where to look, then why, and finally the move',
+        'Endings kept on the server, with a build that fails if they leak',
+        'Pixel art drawn by code on canvas',
+        'Tests for the rules, the cases, the server, and the built site with Vitest',
+      ],
+    },
+    problem: {
+      es: 'Un juego de deducción solo es justo si cada caso tiene una única solución y se llega a ella razonando. Calima lleva esa idea a Canarias: un crimen por isla, con tableros de 5×5 a 9×9.',
+      en: 'A deduction game is only fair if every case has a single solution that you can reach by reasoning. Calima brings that idea to the Canary Islands: one crime per island, on boards from 5×5 to 9×9.',
+    },
+    responsibility: {
+      es: 'Proyecto personal desarrollado en solitario: casos, reglas, interfaz, arte y despliegue.',
+      en: 'Personal project built solo: cases, rules, interface, art, and deployment.',
+    },
+    solution: {
+      es: 'Astro 7 y TypeScript, sin framework de interfaz, con páginas estáticas y una sola ruta de servidor en Vercel. Un solucionador prueba todas las combinaciones y demuestra que solo hay una solución. El otro razona paso a paso, como una persona, y su razonamiento es el que usa la ayuda. El navegador envía la acusación y solo recibe el desenlace si es correcta. Cada sprite es una cuadrícula de caracteres sobre una paleta de 32 colores.',
+      en: 'Astro 7 and TypeScript, without an interface framework, with static pages and a single server route on Vercel. One solver tries every arrangement and proves that there is only one solution. The other reasons step by step, as a person would, and the help uses that same reasoning. The browser sends the accusation and gets the ending back only if it is right. Every sprite is a grid of characters over a palette of 32 colors.',
+    },
+    result: {
+      es: 'Un juego público en calima.sgmr.dev con ocho casos, un caso de prueba en la portada, un mapa y una guía. Funciona en el móvil, sin cuentas, cookies ni analítica, y el progreso se guarda en el navegador.',
+      en: 'A public game at calima.sgmr.dev with eight cases, a small trial case on the landing page, a map, and a guide. It works on phones, without accounts, cookies, or analytics, and progress is kept in the browser.',
+    },
+    technologies: [
+      'Astro 7',
+      'TypeScript',
+      'Canvas',
+      'Bun',
+      'Vercel',
+      'Vitest',
+    ],
+    evidenceUrl: 'https://calima.sgmr.dev/',
+    imageKey: 'calima',
+    experienceIds: [],
+    game: { platform: 'Web browser', playMode: 'SinglePlayer', language: 'es' },
+  },
   {
     id: 'jauntjar',
     kind: 'case-study',
+    updatedAt: '2026-12-24',
     title: { es: 'JauntJar', en: 'JauntJar' },
     titleFocus: { es: 'Desarrollo con Laravel', en: 'Laravel development' },
+    definition: {
+      es: 'una aplicación privada de viajes',
+      en: 'a private travel app',
+    },
     summary: {
-      es: 'Aplicación privada de viajes con Laravel, creada junto a mi mujer, ingeniera de datos, para planificar destinos y valorar experiencias.',
-      en: 'A private Laravel travel app, built with my wife, a data engineer, to plan destinations and rate experiences.',
+      es: 'Planifica destinos y valora experiencias. Creada con Laravel junto a mi mujer, ingeniera de datos.',
+      en: 'Plan destinations and rate experiences. Built with Laravel together with my wife, a data engineer.',
     },
     tasks: {
       es: [
@@ -281,11 +432,16 @@ const projects: readonly Project[] = [
   {
     id: 'todo-lux',
     kind: 'case-study',
+    updatedAt: '2026-12-24',
     title: { es: 'Todo-Lux', en: 'Todo-Lux' },
     titleFocus: { es: 'Desarrollo con Laravel', en: 'Laravel development' },
+    definition: {
+      es: 'un buscador profesional de iluminación',
+      en: 'a professional search engine for lighting products',
+    },
     summary: {
-      es: 'Desarrollo con Laravel de BackOffice, importación BMCAT y backups, desde el análisis de requisitos hasta el frontend y los flujos de eventos y colas.',
-      en: 'Laravel development of BackOffice, BMCAT import, and backups, from requirements analysis to the frontend and event and queue flows.',
+      es: 'Desarrollo con Laravel del BackOffice, la importación BMCAT, los backups, el frontend y las colas.',
+      en: 'Laravel development of the BackOffice, BMCAT import, backups, frontend, and queues.',
     },
     tasks: getExperienceTasks('current-project'),
     problem: {
@@ -312,11 +468,16 @@ const projects: readonly Project[] = [
   {
     id: 'basuraleza',
     kind: 'case-study',
+    updatedAt: '2026-12-24',
     title: { es: 'Basuraleza', en: 'Basuraleza' },
     titleFocus: { es: 'Desarrollo con Laravel', en: 'Laravel development' },
+    definition: {
+      es: 'la aplicación del Proyecto LIBERA para caracterizar residuos',
+      en: 'the LIBERA project’s app for characterizing litter',
+    },
     summary: {
-      es: 'Desarrollo del backend y de las aplicaciones web y móvil para caracterizar residuos, con Laravel, Livewire y Quasar Framework.',
-      en: 'Development of backend, web, and mobile applications for waste characterization with Laravel, Livewire, and Quasar Framework.',
+      es: 'Backend, web y móvil desarrollados con Laravel, Livewire y Quasar Framework.',
+      en: 'Backend, web, and mobile applications built with Laravel, Livewire, and Quasar Framework.',
     },
     tasks: getExperienceTasks('freelance-2020'),
     problem: {
@@ -344,14 +505,19 @@ const projects: readonly Project[] = [
   {
     id: 'wattly',
     kind: 'case-study',
+    updatedAt: '2026-12-24',
     title: { es: 'Wattly', en: 'Wattly' },
     titleFocus: {
       es: 'Aplicación web con Astro',
       en: 'Astro web application',
     },
+    definition: {
+      es: 'una web del precio de la luz',
+      en: 'a website for electricity prices',
+    },
     summary: {
-      es: 'Compara los precios horarios de la electricidad en España y encuentra las horas más económicas para usar tus electrodomésticos.',
-      en: 'Compare hourly electricity prices in Spain and find the most economical times to use your appliances.',
+      es: 'Compara los precios de cada hora en España y encuentra las más baratas para usar tus electrodomésticos.',
+      en: 'Compare the price of every hour in Spain and find the cheapest ones to run your appliances.',
     },
     tasks: {
       es: [
@@ -402,8 +568,13 @@ const projects: readonly Project[] = [
   {
     id: 'tvradar',
     kind: 'case-study',
+    updatedAt: '2026-12-24',
     title: { es: 'TVRadar', en: 'TVRadar' },
     titleFocus: { es: 'Desarrollo con Laravel', en: 'Laravel development' },
+    definition: {
+      es: 'una aplicación web de seguimiento de series',
+      en: 'a web application for tracking TV series',
+    },
     summary: {
       es: 'Organiza tus series, estrenos, pendientes y sesiones familiares en un solo lugar.',
       en: 'Organize your series, premieres, watchlist, and family viewing in one place.',
@@ -463,14 +634,19 @@ const projects: readonly Project[] = [
   {
     id: 'duellum',
     kind: 'case-study',
+    updatedAt: '2026-12-24',
     title: { es: 'Duellum', en: 'Duellum' },
     titleFocus: {
       es: 'Aplicación web con React',
       en: 'React web application',
     },
+    definition: {
+      es: 'una aplicación web para decidir entre varias opciones',
+      en: 'a web application for choosing among several options',
+    },
     summary: {
-      es: 'Compara opciones por parejas, gestiona pases automáticos y guarda los resultados localmente en tu dispositivo.',
-      en: 'Compare options pair by pair, manage automatic byes, and save results locally on your device.',
+      es: 'Compáralas por parejas, con pases automáticos, y guarda los resultados en tu dispositivo.',
+      en: 'Compare them pair by pair, with automatic byes, and save the results on your device.',
     },
     tasks: {
       es: [
@@ -523,11 +699,16 @@ const projects: readonly Project[] = [
   {
     id: 'uploadimg',
     kind: 'case-study',
+    updatedAt: '2026-12-24',
     title: { es: 'Uploadimg', en: 'Uploadimg' },
     titleFocus: { es: 'Servicio web con Astro', en: 'Astro web service' },
+    definition: {
+      es: 'un servicio web para compartir imágenes',
+      en: 'a web service for sharing images',
+    },
     summary: {
-      es: 'Selecciona o pega una imagen, revisa la vista previa y súbela para compartir un enlace temporal de 24 horas.',
-      en: 'Select or paste an image, review the preview, and upload it to share a temporary 24-hour link.',
+      es: 'Pega o elige una imagen, revisa la vista previa y comparte un enlace temporal de 24 horas.',
+      en: 'Paste or choose an image, review the preview, and share a temporary 24-hour link.',
     },
     tasks: {
       es: [
@@ -579,14 +760,19 @@ const projects: readonly Project[] = [
   {
     id: 'uploadimg-desktop',
     kind: 'case-study',
+    updatedAt: '2026-12-24',
     title: { es: 'UploadIMG - Desktop', en: 'UploadIMG - Desktop' },
     titleFocus: {
       es: 'App para macOS',
       en: 'macOS app',
     },
+    definition: {
+      es: 'una app para la barra de menús de macOS',
+      en: 'an app for the macOS menu bar',
+    },
     summary: {
-      es: 'Desde la barra de menús de macOS (Apple Silicon), pega una imagen, revisa la vista previa y compártela con un enlace temporal de 24 horas.',
-      en: 'From the macOS menu bar (Apple Silicon), paste an image, review the preview, and share it with a temporary 24-hour link.',
+      es: 'Pega una imagen, revísala y compártela con un enlace temporal de 24 horas. Para Apple Silicon.',
+      en: 'Paste an image, review the preview, and share it with a 24-hour link. For Apple Silicon.',
     },
     tasks: {
       es: [
@@ -632,12 +818,13 @@ const projects: readonly Project[] = [
     imageKey: 'uploadimg-desktop',
     experienceIds: [],
   },
-]
+] as const satisfies readonly Project[]
 
 export const PROFILE_LINKS = {
   github: 'https://github.com/sergiogmr',
   linkedin: 'https://www.linkedin.com/in/sergiogmr/',
   twitter: 'https://x.com/sergiogmr',
+  manfred: 'https://www.getmanfred.com/perfil/sergiogmr',
   mail: 'mailto:sergiogmr+portfolio@icloud.com',
 } as const
 
@@ -656,7 +843,7 @@ export const PROFESSIONAL_PROFILE: ProfessionalProfile = {
     en: '/sergio-morales-en.pdf',
   },
   experiences,
-  projects,
+  projects: PROJECTS,
   education: [
     {
       id: 'web-application-development',
@@ -692,8 +879,8 @@ export const PROFESSIONAL_PROFILE: ProfessionalProfile = {
       id: 'backend-and-apis',
       label: { es: 'Backend y APIs', en: 'Backend and APIs' },
       summary: {
-        es: 'Desarrollo de backend y APIs con Laravel, Livewire, FilamentPHP y Laravel Sanctum.',
-        en: 'Backend and API development with Laravel, Livewire, FilamentPHP, and Laravel Sanctum.',
+        es: 'Desarrollé la versión 3 de la API de Tecandu con Sanctum.',
+        en: 'I built version 3 of Tecandu’s API with Sanctum.',
       },
       technologies: ['Laravel', 'Livewire', 'FilamentPHP', 'Laravel Sanctum'],
       evidenceIds: ['current-project', 'tecandu', 'freelance-2020'],
@@ -705,8 +892,8 @@ export const PROFESSIONAL_PROFILE: ProfessionalProfile = {
         en: 'Web and mobile applications',
       },
       summary: {
-        es: 'Entrega de frontend, aplicaciones web y aplicaciones móviles con Astro, Livewire y Quasar Framework.',
-        en: 'Delivery of frontend, web applications, and mobile applications with Astro, Livewire, and Quasar Framework.',
+        es: 'En Basuraleza desarrollé la web con Livewire y la app móvil con Quasar.',
+        en: 'For Basuraleza, I built the web app with Livewire and the mobile app with Quasar.',
       },
       technologies: ['Astro 7', 'Livewire', 'Quasar Framework'],
       evidenceIds: ['current-project', 'freelance-2020'],
@@ -715,8 +902,8 @@ export const PROFESSIONAL_PROFILE: ProfessionalProfile = {
       id: 'technical-coordination',
       label: { es: 'Coordinación técnica', en: 'Technical coordination' },
       summary: {
-        es: 'Coordinación de equipos de desarrollo y DevOps y traducción de necesidades en trabajo entregable.',
-        en: 'Coordination of development and DevOps teams and translation of needs into deliverable work.',
+        es: 'Coordiné el trabajo entre los equipos de desarrollo y DevOps de Tecandu.',
+        en: 'I coordinated work between Tecandu’s development and DevOps teams.',
       },
       technologies: [
         'Tech leadership',
@@ -729,8 +916,8 @@ export const PROFESSIONAL_PROFILE: ProfessionalProfile = {
       id: 'delivery-and-testing',
       label: { es: 'Entrega y pruebas', en: 'Delivery and testing' },
       summary: {
-        es: 'Planificación e implementación de pruebas y desarrollo de CI/CD con GitHub Actions y Plesk.',
-        en: 'Planning and implementation of tests and CI/CD development with GitHub Actions and Plesk.',
+        es: 'En Tecandu escribí las pruebas que faltaban y configuré la integración y entrega continuas.',
+        en: 'I added missing tests and set up CI/CD at Tecandu.',
       },
       technologies: ['Testing', 'CI/CD', 'GitHub Actions', 'Plesk'],
       evidenceIds: ['tecandu'],

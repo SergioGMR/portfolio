@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { access, readFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
 
 import {
   INDEXABLE_PATHS,
@@ -13,6 +14,7 @@ import {
   createCaseStudyMetadata,
   PERSON_ID,
 } from '../src/lib/page-metadata'
+import { projectLead, updatedLabel } from '../src/lib/project-text'
 import { PROFESSIONAL_PROFILE } from '../src/lib/professional-profile'
 
 // Independent acceptance boundary: changing the site's config must not silently
@@ -52,8 +54,11 @@ interface HtmlSnapshot extends HtmlDocumentStructure {
   localizedLanguages: string[]
   localizedText: Record<'es' | 'en', string>
   localizedHrefs: Record<'es' | 'en', string[]>
+  contactHrefs: string[]
   hrefs: string[]
   activeText: string
+  caseLeads: string[]
+  caseDates: { datetime: string; text: string }[]
   language: string
   h1Count: number
   headingLevels: number[]
@@ -162,6 +167,55 @@ function readPngSize(bytes: Buffer, label: string) {
   )
     throw new Error(`${label}: not a valid PNG`)
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) }
+}
+
+const HOME_CARDS = { es: 'og.jpg', en: 'og-en.jpg' } as const
+
+/** Size from the first start-of-frame segment of a complete JPEG. */
+function readJpegSize(bytes: Buffer, label: string) {
+  const invalid = () => new Error(`${label}: not a valid JPEG`)
+  if (
+    bytes.byteLength < 4 ||
+    bytes.readUInt16BE(0) !== 0xffd8 ||
+    bytes.readUInt16BE(bytes.byteLength - 2) !== 0xffd9
+  )
+    throw invalid()
+  let offset = 2
+  while (offset + 9 <= bytes.byteLength) {
+    if (bytes[offset] !== 0xff) throw invalid()
+    const marker = bytes[offset + 1]!
+    // SOF0 to SOF15, except the tables that share the range (DHT, JPG, DAC).
+    if (
+      marker >= 0xc0 &&
+      marker <= 0xcf &&
+      marker !== 0xc4 &&
+      marker !== 0xc8 &&
+      marker !== 0xcc
+    )
+      return {
+        width: bytes.readUInt16BE(offset + 7),
+        height: bytes.readUInt16BE(offset + 5),
+      }
+    offset += 2 + bytes.readUInt16BE(offset + 2)
+  }
+  throw invalid()
+}
+
+/** The home card of one language, which must be emitted as a 1200x630 JPEG. */
+async function verifyHomeCard(
+  rootUrl: URL,
+  file: (typeof HOME_CARDS)[keyof typeof HOME_CARDS],
+) {
+  const label = `social card ${file}`
+  const size = readJpegSize(
+    await readRequiredArtifact(rootUrl, `dist/${file}`, label),
+    label,
+  )
+  if (size.width !== 1200 || size.height !== 630)
+    throw new Error(
+      `social card dimensions: ${file} must be 1200x630, got ${size.width}x${size.height}`,
+    )
+  return size
 }
 
 function readWebpSize(bytes: Buffer, label: string) {
@@ -344,8 +398,11 @@ async function createHtmlSnapshot(indexHtml: string): Promise<HtmlSnapshot> {
     es: [],
     en: [],
   }
+  const contactHrefs: string[] = []
   const hrefs: string[] = []
   const activeTextParts: string[] = []
+  const caseLeads: string[] = []
+  const caseDates: HtmlSnapshot['caseDates'] = []
 
   const ids: string[] = []
   let language = ''
@@ -562,6 +619,26 @@ async function createHtmlSnapshot(indexHtml: string): Promise<HtmlSnapshot> {
         }
       },
     })
+    .on('[data-case-lead]', {
+      element() {
+        if (inertDepth === 0) caseLeads.push('')
+      },
+      text(text) {
+        if (inertDepth === 0) caseLeads[caseLeads.length - 1] += text.text
+      },
+    })
+    .on('time[data-case-updated]', {
+      element(element) {
+        if (inertDepth === 0)
+          caseDates.push({
+            datetime: element.getAttribute('datetime') ?? '',
+            text: '',
+          })
+      },
+      text(text) {
+        if (inertDepth === 0) caseDates.at(-1)!.text += text.text
+      },
+    })
     .on('*[data-lang-content]', {
       element(element) {
         if (inertDepth > 0) {
@@ -590,6 +667,12 @@ async function createHtmlSnapshot(indexHtml: string): Promise<HtmlSnapshot> {
             localizedHrefs[activeLanguage].push(href)
           }
         }
+      },
+    })
+    .on('#contacto a[href]', {
+      element(element) {
+        if (inertDepth === 0)
+          contactHrefs.push(element.getAttribute('href') ?? '')
       },
     })
     .onDocument({
@@ -645,8 +728,11 @@ async function createHtmlSnapshot(indexHtml: string): Promise<HtmlSnapshot> {
       en: localizedTextParts.en.join(''),
     },
     localizedHrefs,
+    contactHrefs,
     hrefs,
     activeText: activeTextParts.join(''),
+    caseLeads,
+    caseDates,
   }
 }
 
@@ -693,7 +779,11 @@ export async function verifyHtmlOutput(
     ['og:url', expectedCanonicalUrl, 'Open Graph URL'],
     ['og:title', expectedTitle, 'Open Graph title'],
     ['og:description', expectedDescription, 'Open Graph description'],
-    ['og:image', 'https://sgmr.dev/og.jpg', 'Open Graph image'],
+    [
+      'og:image',
+      `${EXPECTED_SITE_URL}/${HOME_CARDS[language]}`,
+      'Open Graph image',
+    ],
   ] as const) {
     assertSingleValue(
       snapshot.openGraphContents[property] ?? [],
@@ -719,6 +809,20 @@ export async function verifyHtmlOutput(
       'Person job title: expected an active Person with jobTitle "Tech Lead Full Stack"',
     )
   }
+  const manfredHref = PROFESSIONAL_PROFILE.links.manfred
+  assertSingleValue(
+    snapshot.contactHrefs.filter((href) => href === manfredHref),
+    manfredHref,
+    'Manfred contact link',
+  )
+  const aliases = people.find((person) => person['@id'] === PERSON_ID)?.sameAs
+  assertSingleValue(
+    Array.isArray(aliases)
+      ? aliases.filter((href) => href === manfredHref)
+      : [],
+    manfredHref,
+    'Person sameAs Manfred profile',
+  )
 
   if (!snapshot.localizedLanguages.includes(language)) {
     throw new Error(
@@ -790,6 +894,21 @@ export async function verifyHtmlOutput(
       'unsupported work arrangement',
     )
   }
+}
+
+// Search engines cut longer descriptions, and shorter ones say too little.
+const DESCRIPTION_LENGTH = { min: 110, max: 160 }
+
+function assertDescriptionLength(
+  descriptions: readonly string[],
+  path: string,
+): void {
+  const { min, max } = DESCRIPTION_LENGTH
+  for (const { length } of descriptions)
+    if (length < min || length > max)
+      throw new Error(
+        `description length: ${path} has ${length} characters, expected ${min} to ${max}`,
+      )
 }
 
 /** The outline starts at h1 and never descends more than one level at a time. */
@@ -873,20 +992,25 @@ export async function verifyPageOutput(
         : null
   if (!metadata) throw new Error(`unknown indexable route: ${path}`)
   assertSingleValue(snapshot.titles, metadata.title, `page title: ${path}`)
+  assertDescriptionLength(snapshot.descriptionContents, path)
   assertSingleValue(
     snapshot.descriptionContents,
     metadata.description,
     `meta description: ${path}`,
   )
-  // Case studies declare their own emitted WebP card; every other page keeps
-  // the generic og.jpg. The declared type and size must describe the real file.
-  let card = {
-    url: `${EXPECTED_SITE_URL}/og.jpg`,
-    type: 'image/jpeg',
-    width: '1200',
-    height: '630',
-  }
-  if (project) {
+  // Case studies declare their own emitted WebP card; every other page the home
+  // card of its language. The declared type and size must describe the file.
+  let card: { url: string; type: string; width: string; height: string }
+  if (!project) {
+    const file = HOME_CARDS[language]
+    const size = await verifyHomeCard(rootUrl, file)
+    card = {
+      url: `${EXPECTED_SITE_URL}/${file}`,
+      type: 'image/jpeg',
+      width: String(size.width),
+      height: String(size.height),
+    }
+  } else {
     const declared = snapshot.openGraphContents['og:image']?.[0] ?? ''
     if (!/^https:\/\/sgmr\.dev\/_astro\/[^/]+\.webp$/.test(declared))
       throw new Error(
@@ -980,10 +1104,13 @@ export async function verifyPageOutput(
         `icon link: ${path} expected one <link rel="${rel}" href="${href}" sizes=${sizes} type=${type}>, got ${JSON.stringify(links)}`,
       )
   }
+  // The project image is the social card the page declares, checked above.
+  const schema = project
+    ? createCaseStudyMetadata(project, card.url)[language].schema
+    : metadata.schema
   if (
     snapshot.structuredData.length !== 1 ||
-    JSON.stringify(snapshot.structuredData[0]) !==
-      JSON.stringify(metadata.schema)
+    JSON.stringify(snapshot.structuredData[0]) !== JSON.stringify(schema)
   )
     throw new Error(`page structured data: ${path}`)
   const structured = snapshot.structuredData[0] as StructuredData
@@ -1036,6 +1163,19 @@ export async function verifyPageOutput(
       assertIncludes(text, task, `case-study task: ${path}`)
     for (const technology of project.technologies)
       assertIncludes(text, technology, `case-study technology: ${path}`)
+    // Exactly one visible lead, equal to the meta description.
+    assertSingleValue(
+      snapshot.caseLeads.map((lead) => lead.replace(/\s+/g, ' ').trim()),
+      projectLead(project, language),
+      `case-study lead: ${path}`,
+    )
+    assertSingleValue(
+      snapshot.caseDates.map(
+        (date) => `${date.datetime} ${date.text.replace(/\s+/g, ' ').trim()}`,
+      ),
+      `${project.updatedAt} ${updatedLabel(project.updatedAt, language)}`,
+      `case-study updated date: ${path}`,
+    )
     if (!snapshot.hrefs.includes(project.evidenceUrl))
       throw new Error(`project website link: ${path}`)
   }
@@ -1559,6 +1699,127 @@ export async function verifyNotFoundOutput(html: string): Promise<void> {
     )
   await verifyHeadPreamble(html, '404')
   await verifyContentSecurityPolicy(html, '404')
+  if (snapshot.localizedLanguages.length)
+    throw new Error('404 bilingual content must be visible together')
+
+  const messages: { lang: string | null; href: string | null; text: string }[] =
+    []
+  const exits: typeof messages = []
+  const imageAlts: (string | null)[] = []
+  let active: (typeof messages)[number] | undefined
+  let hiddenDepth = 0
+
+  await new HTMLRewriter()
+    .on(
+      'script, style, template, noscript, [hidden], [inert], [aria-hidden="true"]',
+      {
+        element(element) {
+          if (VOID_ELEMENTS.has(element.tagName)) return
+          hiddenDepth += 1
+          element.onEndTag(() => {
+            hiddenDepth -= 1
+          })
+        },
+      },
+    )
+    .on('main h1 > [lang], main a', {
+      element(element) {
+        if (hiddenDepth > 0) return
+        const previous = active
+        active = {
+          lang: element.getAttribute('lang'),
+          href: element.getAttribute('href'),
+          text: '',
+        }
+        const entries = element.tagName === 'a' ? exits : messages
+        entries.push(active)
+        element.onEndTag(() => {
+          active = previous
+        })
+      },
+      text(text) {
+        if (hiddenDepth === 0 && active) active.text += text.text
+      },
+    })
+    .on('main img', {
+      element(element) {
+        imageAlts.push(element.getAttribute('alt'))
+      },
+    })
+    .transform(new Response(html))
+    .text()
+
+  if (
+    messages.length !== 2 ||
+    !['es', 'en'].every((lang) =>
+      messages.some((message) => message.lang === lang && message.text.trim()),
+    )
+  )
+    throw new Error(
+      '404 bilingual heading: expected Spanish and English messages',
+    )
+
+  const homes = [
+    ['es', '/'],
+    ['en', '/en'],
+  ] as const
+  if (
+    exits.length !== homes.length ||
+    !homes.every(([lang, href]) =>
+      exits.some(
+        (exit) => exit.lang === lang && exit.href === href && exit.text.trim(),
+      ),
+    )
+  )
+    throw new Error('404 home links: expected Spanish / and English /en')
+
+  if (imageAlts.length !== 1 || imageAlts[0] !== '')
+    throw new Error('404 decorative avatar: expected one image with empty alt')
+}
+
+// `site.ts` imports the profile, but only at build time: a client script that
+// pulls its data would ship it to the browser.
+const SERVER_ONLY_PROFILE_VALUES = [
+  ...PROFESSIONAL_PROFILE.projects.map(({ evidenceUrl }) => evidenceUrl),
+  ...Object.values(PROFESSIONAL_PROFILE.links),
+]
+
+async function readExecutableScripts(html: string): Promise<string> {
+  const chunks: string[] = []
+  let executable = false
+  await new HTMLRewriter()
+    .on('script', {
+      element(element) {
+        executable =
+          classifyScriptType(element.getAttribute('type')) === 'executable'
+      },
+      text(text) {
+        if (executable) chunks.push(text.text)
+      },
+    })
+    .transform(new Response(html))
+    .text()
+  return chunks.join('')
+}
+
+/** Covers emitted chunks and the small client scripts Astro inlines in pages. */
+async function verifyClientScripts(rootUrl: URL): Promise<void> {
+  const files = new Bun.Glob('**/*.{html,js,mjs}').scan({
+    cwd: fileURLToPath(new URL('dist/', rootUrl)),
+  })
+  for await (const file of files) {
+    const source = await readFile(new URL(`dist/${file}`, rootUrl), 'utf8')
+    const code = file.endsWith('.html')
+      ? await readExecutableScripts(source)
+      : source
+    const leaked = SERVER_ONLY_PROFILE_VALUES.find((value) =>
+      code.includes(value),
+    )
+    if (leaked)
+      throw new Error(
+        `client script: profile data ${JSON.stringify(leaked)} in dist/${file}`,
+      )
+  }
 }
 
 function sitemapError(reason: string, locations: string[] = []): never {
@@ -1853,6 +2114,7 @@ export async function verifyPortfolioOutput(
     verifySitemapOutput(sitemapXml),
   ])
   await verifySitemapRouteArtifacts(rootUrl)
+  await verifyClientScripts(rootUrl)
   await verifyIdentityAssets(rootUrl)
   const missingHtml = await readRequiredArtifact(
     rootUrl,
@@ -1867,18 +2129,8 @@ export async function verifyPortfolioOutput(
   )
   if (!missingHtml.equals(missingVercel))
     throw new Error('Vercel 404 artifact differs from dist')
-  const social = await readRequiredArtifact(
-    rootUrl,
-    'dist/og.jpg',
-    'social JPEG',
-  )
-  if (
-    social[0] !== 0xff ||
-    social[1] !== 0xd8 ||
-    social.at(-2) !== 0xff ||
-    social.at(-1) !== 0xd9
-  )
-    throw new Error('social JPEG: invalid format')
+  for (const file of Object.values(HOME_CARDS))
+    await verifyHomeCard(rootUrl, file)
   const outputConfig = JSON.parse(
     await readFile(new URL('.vercel/output/config.json', rootUrl), 'utf8'),
   ) as {

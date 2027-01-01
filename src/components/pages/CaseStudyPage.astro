@@ -2,8 +2,10 @@
 import type { CaseStudyProject } from '@/lib/professional-profile'
 import PageShell from '@/components/layout/PageShell.astro'
 import LangText from '@/components/LangText.astro'
+import ProjectLink from '@/components/ProjectLink.astro'
 import { Image, getImage } from 'astro:assets'
 import { createCaseStudyMetadata } from '@/lib/page-metadata'
+import { projectLead, updatedLabel } from '@/lib/project-text'
 import { getAlternatePaths, getLanguage, SITE_URL } from '@/lib/site'
 import { PROFESSIONAL_PROFILE } from '@/lib/professional-profile'
 import jauntjarImg from '@/assets/experience/jauntjar.avif'
@@ -14,13 +16,8 @@ import tvradarImg from '@/assets/projects/tvradar.webp'
 import duellumImg from '@/assets/projects/duellum.webp'
 import uploadimgImg from '@/assets/projects/uploadimg.webp'
 import uploadimgDesktopImg from '@/assets/projects/uploadimg-desktop.webp'
-import todoLuxSocial from '@/assets/social/todo-lux.png'
-import basuralezaSocial from '@/assets/social/basuraleza.png'
-import wattlySocial from '@/assets/social/wattly.png'
-import tvradarSocial from '@/assets/social/tvradar.png'
-import duellumSocial from '@/assets/social/duellum.png'
-import uploadimgSocial from '@/assets/social/uploadimg.png'
-import uploadimgDesktopSocial from '@/assets/social/uploadimg-desktop.png'
+import rickYMauImg from '@/assets/projects/rick-y-mau.webp'
+import calimaImg from '@/assets/projects/calima.webp'
 
 interface Props {
   project: CaseStudyProject
@@ -29,6 +26,8 @@ const { project } = Astro.props
 const locale = getLanguage(Astro.url.pathname)
 const home = locale === 'es' ? '/' : '/en'
 const images = {
+  'rick-y-mau': rickYMauImg,
+  calima: calimaImg,
   jauntjar: jauntjarImg,
   'todo-lux': todoLuxImg,
   basuraleza: basuralezaImg,
@@ -39,30 +38,28 @@ const images = {
   'uploadimg-desktop': uploadimgDesktopImg,
 }
 const image = images[project.imageKey as keyof typeof images]
-// Social cards are 1200x630 WebP and use their own sources: every page image
-// except JauntJar's is 900x480 and Astro never enlarges a source (see
-// `bun run social:build`). JauntJar's page image is already 1200x640. Only the
-// og:image card uses these; the on-page image stays as is. The output verifier
-// checks the declared size against the emitted file.
-const socialSources = {
-  jauntjar: jauntjarImg,
-  'todo-lux': todoLuxSocial,
-  basuraleza: basuralezaSocial,
-  wattly: wattlySocial,
-  tvradar: tvradarSocial,
-  duellum: duellumSocial,
-  uploadimg: uploadimgSocial,
-  'uploadimg-desktop': uploadimgDesktopSocial,
-}
+// The og:image card is built from the project's committed social source
+// (`bun run social:build`); the on-page image is the screenshot above. The
+// output verifier checks the declared size against the emitted file.
+const socialCards = import.meta.glob<ImageMetadata>(
+  '../../assets/social/*.png',
+  { eager: true, import: 'default' },
+)
+const socialCard = socialCards[`../../assets/social/${project.id}.png`]
+if (!socialCard)
+  throw new Error(
+    `No social card for project "${project.id}": run \`bun run social:build\` and commit src/assets/social/${project.id}.png`,
+  )
 const CARD = { width: 1200, height: 630 }
 const card = await getImage({
-  src: socialSources[project.imageKey as keyof typeof socialSources],
+  src: socialCard,
   format: 'webp',
   ...CARD,
   fit: 'cover',
   quality: 80,
 })
-const metadata = createCaseStudyMetadata(project)
+const cardUrl = new URL(card.src, SITE_URL)
+const metadata = createCaseStudyMetadata(project, cardUrl.href)
 const projects = PROFESSIONAL_PROFILE.projects
 const position = projects.findIndex(({ id }) => id === project.id)
 const total = projects.length
@@ -91,7 +88,7 @@ const sections = [
 
 <PageShell
   localizedMetadata={metadata}
-  ogImage={new URL(card.src, SITE_URL)}
+  ogImage={cardUrl}
   ogImageType="image/webp"
   ogImageWidth={CARD.width}
   ogImageHeight={CARD.height}
@@ -111,29 +108,43 @@ const sections = [
       <span aria-current="page">{project.title[locale]}</span>
     </nav>
 
-    <div class="mt-2 sm:mt-6">
-      <p class="text-primary font-mono text-xs font-medium tracking-wider uppercase">
-        <LangText es="Caso de estudio" en="Case study" />
-      </p>
-      <h1 class="font-display [font-variation-settings:'opsz'_96] text-foreground mt-4 max-w-[75rem] text-[clamp(2.5rem,6.4vw,5.5rem)] leading-[0.98] font-bold tracking-[-0.045em] text-balance">
-        {project.title[locale]}
-      </h1>
-    </div>
+    <h1 class="font-display [font-variation-settings:'opsz'_96] text-foreground mt-2 max-w-[75rem] text-[clamp(2.5rem,6.4vw,5.5rem)] leading-[0.98] font-bold tracking-[-0.045em] text-balance sm:mt-6">
+      {project.title[locale]}
+    </h1>
 
     <div class="mt-8 grid min-w-0 gap-x-8 gap-y-4 sm:mt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-      <div class="text-muted-foreground font-mono text-xs leading-relaxed sm:text-[0.8125rem]">
-        <p>
-          <LangText
-            es="Por Sergio Morales Rodríguez"
-            en="By Sergio Morales Rodríguez"
-          />
+      {/* From lg the column is as tall as the image: the author block sits on its bottom edge. */}
+      <div class="flex min-w-0 flex-col">
+        <p
+          data-case-lead
+          class="text-foreground text-base leading-relaxed sm:text-lg xl:text-[1.375rem] xl:leading-normal"
+        >
+          {projectLead(project, locale)}
         </p>
-        <p data-case-position class="mt-1">
-          <LangText
-            es={`Proyecto ${pad(position + 1)} de ${pad(total)}`}
-            en={`Project ${pad(position + 1)} of ${pad(total)}`}
-          />
-        </p>
+        <ProjectLink
+          href={project.evidenceUrl}
+          data-case-visit
+          class="mt-6 lg:self-start"
+        />
+        <div class="text-muted-foreground mt-4 font-mono text-xs leading-relaxed sm:text-[0.8125rem] lg:mt-auto lg:pt-4">
+          <p>
+            <LangText
+              es="Por Sergio Morales Rodríguez"
+              en="By Sergio Morales Rodríguez"
+            />
+          </p>
+          <p data-case-position class="mt-1">
+            <LangText
+              es={`Proyecto ${pad(position + 1)} de ${pad(total)}`}
+              en={`Project ${pad(position + 1)} of ${pad(total)}`}
+            />
+          </p>
+          <p class="mt-1">
+            <time datetime={project.updatedAt} data-case-updated>
+              {updatedLabel(project.updatedAt, locale)}
+            </time>
+          </p>
+        </div>
       </div>
       <Image
         src={image}
@@ -150,7 +161,7 @@ const sections = [
         quality={80}
         loading="eager"
         decoding="async"
-        class="border-border h-auto w-full min-w-0 border"
+        class="border-border h-auto w-full min-w-0 border lg:self-start"
       />
     </div>
 
@@ -221,15 +232,7 @@ const sections = [
       data-case-actions
       class="mt-8 flex flex-col gap-2.5 sm:mt-10 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5 sm:gap-y-3"
     >
-      <a
-        href={project.evidenceUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        class="bg-foreground text-background hover:bg-primary hover:text-primary-foreground inline-flex min-h-12 items-center justify-center gap-2.5 px-6 text-base font-semibold transition-colors"
-      >
-        <LangText es="Ver proyecto" en="View project" />
-        <span aria-hidden="true">↗</span>
-      </a>
+      <ProjectLink href={project.evidenceUrl} />
       <a
         href={PROFESSIONAL_PROFILE.links.mail}
         class="border-foreground text-foreground hover:bg-foreground hover:text-background inline-flex min-h-12 items-center justify-center border px-6 text-base font-semibold transition-colors"

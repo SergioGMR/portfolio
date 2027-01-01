@@ -10,10 +10,12 @@ import {
   HOME_LOCATION_WITH_COUNTRY,
   ROLE_TITLE,
 } from './profile-summary'
+import { projectStatement } from './project-text'
 import { getAlternatePaths } from './site'
 
 export interface ProfileFaqLink {
   label: string
+  accessibleLabel?: string
   href: string
   /** Opens a different site, so the link follows the site's external-link attributes. */
   external: boolean
@@ -129,11 +131,10 @@ export function createProfileFaq(language: Language): ProfileFaqItem[] {
   // Every project is a case study with its own page.
   const caseStudies = profile.projects
   const english = profile.languages[0]!
-  const names = (list: readonly { title: Record<Language, string> }[]) =>
-    joinList(
-      list.map((project) => project.title[language]),
-      language,
-    )
+  // Semicolons, because a definition may carry its own commas.
+  const statements = caseStudies
+    .map((project) => projectStatement(project, language))
+    .join('; ')
   const since = firstExperienceYear()
   const homePath = getAlternatePaths('/')[language]
   const capabilities = profile.capabilities
@@ -148,7 +149,7 @@ export function createProfileFaq(language: Language): ProfileFaqItem[] {
       ? {
           who: `${profile.person.name} es ${ROLE_TITLE.es} con base en ${HOME_LOCATION_WITH_COUNTRY.es}. Desarrolla ${DEVELOPS.es} y ${EXPERIENCE.es}. Su trayectoria profesional comienza en ${since}.`,
           technologies: `Sus áreas de trabajo y las tecnologías que usa en cada una: ${capabilities}.`,
-          projects: `Tiene casos de estudio documentados: ${names(caseStudies)}.`,
+          projects: `Tiene ${caseStudies.length} casos de estudio documentados. ${statements}.`,
           languages: `Habla español e ${english.name.es.toLowerCase()}. Su nivel de ${english.name.es.toLowerCase()} es ${describeEnglishLevels(english.levels, 'es')}.`,
           availability: `Sí. ${AVAILABILITY.es}: puedes proponerle un proyecto o hablar de una oportunidad profesional.`,
           contact:
@@ -157,7 +158,7 @@ export function createProfileFaq(language: Language): ProfileFaqItem[] {
       : {
           who: `${profile.person.name} is a ${ROLE_TITLE.en} based in ${HOME_LOCATION_WITH_COUNTRY.en}. He develops ${DEVELOPS.en} and ${EXPERIENCE.en}. His professional experience goes back to ${since}.`,
           technologies: `His areas of work and the technologies he uses in each: ${capabilities}.`,
-          projects: `He has documented case studies: ${names(caseStudies)}.`,
+          projects: `He has ${caseStudies.length} documented case studies. ${statements}.`,
           languages: `He speaks Spanish and ${english.name.en}. His ${english.name.en} level is ${describeEnglishLevels(english.levels, 'en')}.`,
           availability: `Yes. ${AVAILABILITY.en}: you can propose a project or discuss a career opportunity.`,
           contact:
@@ -177,7 +178,8 @@ export function createProfileFaq(language: Language): ProfileFaqItem[] {
       question: projects!,
       answer: answers.projects,
       links: caseStudies.map((project) => ({
-        label:
+        label: project.title[language],
+        accessibleLabel:
           language === 'es'
             ? `Leer el caso de estudio de ${project.title.es}`
             : `Read the ${project.title.en} case study`,

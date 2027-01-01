@@ -41,11 +41,13 @@ const caseStudies = PROFESSIONAL_PROFILE.projects.filter(
   (project) => project.kind === 'case-study',
 )
 
-const joinNames = (language: (typeof languages)[number]) => {
-  const names = caseStudies.map((project) => project.title[language])
-  const last = names.pop()!
-  return `${names.join(', ')}${language === 'es' ? ' y' : ', and'} ${last}`
-}
+const statements = (language: (typeof languages)[number]) =>
+  caseStudies
+    .map(
+      (project) =>
+        `${project.title[language]} ${language === 'es' ? 'es' : 'is'} ${project.definition[language]}`,
+    )
+    .join('; ')
 
 describe('createProfileFaq', () => {
   for (const language of languages) {
@@ -153,7 +155,7 @@ describe('createProfileFaq', () => {
         }
       })
 
-      test('names every project and links case studies to indexable pages', () => {
+      test('links the full project titles with descriptive accessible names', () => {
         const item = faq[2]!
         for (const project of PROFESSIONAL_PROFILE.projects) {
           expect(item.answer).toContain(project.title[language])
@@ -170,10 +172,16 @@ describe('createProfileFaq', () => {
           expect(link.external).toBe(false)
         }
         for (const [index, project] of caseStudies.entries()) {
-          expect(item.links[index]!.label).toContain(project.title[language])
+          const title = project.title[language]
+          expect(item.links[index]!.label).toBe(title)
+          expect(item.links[index]!.accessibleLabel).toBe(
+            language === 'es'
+              ? `Leer el caso de estudio de ${title}`
+              : `Read the ${title} case study`,
+          )
         }
-        expect(caseStudies).toHaveLength(8)
-        expect(item.links).toHaveLength(8)
+        expect(caseStudies).toHaveLength(10)
+        expect(item.links).toHaveLength(10)
       })
 
       test('has no other projects to mention, so it omits that sentence', () => {
@@ -182,8 +190,21 @@ describe('createProfileFaq', () => {
         )
         expect(faq[2]!.answer).toBe(
           language === 'es'
-            ? `Tiene casos de estudio documentados: ${joinNames(language)}.`
-            : `He has documented case studies: ${joinNames(language)}.`,
+            ? `Tiene 10 casos de estudio documentados. ${statements(language)}.`
+            : `He has 10 documented case studies. ${statements(language)}.`,
+        )
+      })
+
+      test('says what each project is, so the answer can be quoted', () => {
+        expect(faq[2]!.answer).toStartWith(
+          language === 'es'
+            ? 'Tiene 10 casos de estudio documentados. Rick y Mau es el sistema de pedidos de una hamburguesería de Arucas; Calima es un juego gratis de lógica y misterio para el navegador; '
+            : 'He has 10 documented case studies. Rick y Mau is the ordering system of a burger restaurant in Arucas; Calima is a free logic and mystery game for the browser, in Spanish; ',
+        )
+        expect(faq[2]!.answer).toEndWith(
+          language === 'es'
+            ? '; UploadIMG - Desktop es una app para la barra de menús de macOS.'
+            : '; UploadIMG - Desktop is an app for the macOS menu bar.',
         )
       })
 

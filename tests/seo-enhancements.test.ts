@@ -12,6 +12,8 @@ describe('bilingual URL contract', () => {
     ['/acezone/tos', '/en/acezone/tos'],
     ['/wattly/tos', '/en/wattly/tos'],
     ...[
+      'rick-y-mau',
+      'calima',
       'jauntjar',
       'todo-lux',
       'basuraleza',
@@ -43,14 +45,17 @@ describe('project discovery and social card', () => {
     expect(source).not.toContain('_blank')
     expect(source).not.toContain('showcase')
   })
-  test('social card is an actual JPEG at the declared native dimensions', async () => {
-    const metadata = await sharp(
-      new URL('../public/og.jpg', import.meta.url).pathname,
-    ).metadata()
-    expect(metadata.format).toBe('jpeg')
-    expect(metadata.width).toBe(1200)
-    expect(metadata.height).toBe(630)
-  })
+  test.each(['og.jpg', 'og-en.jpg'])(
+    'social card %s is an actual JPEG at the declared native dimensions',
+    async (card) => {
+      const metadata = await sharp(
+        new URL(`../public/${card}`, import.meta.url).pathname,
+      ).metadata()
+      expect(metadata.format).toBe('jpeg')
+      expect(metadata.width).toBe(1200)
+      expect(metadata.height).toBe(630)
+    },
+  )
 })
 
 describe('local hosting configuration', () => {

@@ -16,7 +16,7 @@ const paths = getAlternatePaths(Astro.url.pathname)
       lang={language}
       data-language-link
       aria-current={language === locale ? 'page' : undefined}
-      aria-label={language === 'es' ? 'Español' : 'English'}
+      aria-label={language === 'es' ? 'ES, Español' : 'EN, English'}
       class:list={[
         'border-border hover:bg-muted focus-visible:outline-ring inline-flex min-h-11 min-w-11 items-center justify-center border px-2 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2',
         {

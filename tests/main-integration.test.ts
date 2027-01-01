@@ -4,8 +4,10 @@ import { readFile } from 'node:fs/promises'
 import { PROFESSIONAL_PROFILE } from '../src/lib/professional-profile'
 
 describe('main integration project case studies', () => {
-  test('keeps the three original case studies first and the five former showcases after them', () => {
+  test('leads with the two newest case studies, then the original three and the five former showcases', () => {
     expect(PROFESSIONAL_PROFILE.projects.map(({ id }) => id)).toEqual([
+      'rick-y-mau',
+      'calima',
       'jauntjar',
       'todo-lux',
       'basuraleza',
@@ -21,8 +23,20 @@ describe('main integration project case studies', () => {
       expect(project.imageKey).toBe(project.id)
       expect(project.evidenceUrl).toMatch(/^https:\/\//)
     }
-    for (const project of PROFESSIONAL_PROFILE.projects.slice(3))
+    for (const id of [
+      'rick-y-mau',
+      'calima',
+      'wattly',
+      'tvradar',
+      'duellum',
+      'uploadimg',
+      'uploadimg-desktop',
+    ]) {
+      const project = PROFESSIONAL_PROFILE.projects.find(
+        (candidate) => candidate.id === id,
+      )!
       expect(project.experienceIds).toEqual([])
+    }
   })
 
   test('renders every card from the genuine project captures and links it to its case', async () => {
@@ -42,6 +56,8 @@ describe('main integration project case studies', () => {
       'duellum.webp',
       'uploadimg.webp',
       'uploadimg-desktop.webp',
+      'rick-y-mau.webp',
+      'calima.webp',
     ]) {
       expect(source).toContain(asset)
     }
@@ -59,16 +75,14 @@ describe('main integration project case studies', () => {
       'duellum.webp',
       'uploadimg.webp',
       'uploadimg-desktop.webp',
+      'rick-y-mau.webp',
+      'calima.webp',
     ]) {
       expect(source).toContain(`@/assets/projects/${asset}`)
     }
-    for (const id of [
-      'wattly',
-      'tvradar',
-      'duellum',
-      'uploadimg',
-      'uploadimg-desktop',
-    ])
-      expect(source).toContain(`@/assets/social/${id}.png`)
+    // Social cards are picked up by project id: no hand-made map to forget.
+    expect(source).toContain('import.meta.glob<ImageMetadata>(')
+    expect(source).toContain("'../../assets/social/*.png'")
+    expect(source).not.toMatch(/from '@\/assets\/social\//)
   })
 })

@@ -55,34 +55,29 @@ const evidenceLinks = new Map([
       </span>
       <LangText es="Stack" en="Stack" />
     </h2>
-    <p class="text-muted-foreground max-w-md text-sm sm:text-base">
-      <LangText
-        es="Capacidades conectadas con mi experiencia y con proyectos concretos."
-        en="Capabilities connected to my experience and to specific projects."
-      />
-    </p>
   </div>
 
   <ol
     role="list"
     class="border-foreground grid min-w-0 border-y sm:grid-cols-2 lg:grid-cols-4"
   >
-    {capabilities.map((capability, index) => (
+    {capabilities.map((capability) => (
       <li
         data-animate="reveal-up"
-        data-animate-delay={`${index * 70}ms`}
         class="border-border min-w-0 py-5 not-first:border-t sm:py-6 sm:nth-2:border-t-0 sm:odd:pr-6 sm:even:border-l sm:even:pl-6 lg:nth-3:border-t-0 lg:nth-4:border-t-0 lg:border-l lg:px-6 lg:first:border-l-0 lg:first:pl-0 lg:last:pr-0"
       >
         <article class="flex h-full min-w-0 flex-col">
           <h3 class="font-display text-foreground text-2xl leading-[1.1] font-semibold tracking-[-0.03em]">
             <span data-lang-content={locale}>{capability.label[locale]}</span>
           </h3>
-          <p
-            data-capability-tech
-            class="text-primary mt-3 font-mono text-xs sm:text-[0.8125rem]"
-          >
-            {capability.technologies.join(' · ')}
-          </p>
+          {capability.id !== 'technical-coordination' && (
+            <p
+              data-capability-tech
+              class="text-primary mt-3 font-mono text-xs sm:text-[0.8125rem]"
+            >
+              {capability.technologies.join(' · ')}
+            </p>
+          )}
           <p class="text-foreground/85 mt-3 text-[0.9375rem] leading-[1.45] sm:text-base sm:leading-normal">
             <span data-lang-content={locale}>{capability.summary[locale]}</span>
           </p>

@@ -25,11 +25,10 @@ const faq = createProfileFaq(locale)
   </div>
 
   <ul role="list" class="border-foreground min-w-0 border-y">
-    {faq.map((item, index) => (
+    {faq.map((item) => (
       <li
         data-faq-item
         data-animate="reveal-up"
-        data-animate-delay={`${index * 70}ms`}
         class="border-border grid min-w-0 gap-x-8 gap-y-3 py-5 not-first:border-t sm:py-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]"
       >
         <h3
@@ -46,15 +45,23 @@ const faq = createProfileFaq(locale)
             {item.answer}
           </p>
           {item.links.length > 0 && (
-            <ul class="mt-2 grid gap-x-6 sm:grid-cols-2">
+            <ul
+              class:list={[
+                'mt-2 grid gap-x-6',
+                item.id === 'proyectos'
+                  ? 'min-[320px]:grid-cols-2'
+                  : 'sm:grid-cols-2',
+              ]}
+            >
               {item.links.map((link) => (
                 <li>
                   <a
                     data-lang-content={locale}
                     href={link.href}
+                    aria-label={link.accessibleLabel}
                     target={link.external ? '_blank' : undefined}
                     rel={link.external ? 'noopener noreferrer' : undefined}
-                    class="text-primary inline-flex min-h-11 items-center text-[0.9375rem] underline underline-offset-4 hover:no-underline"
+                    class="text-primary inline-flex min-h-11 max-w-full items-center text-[0.9375rem] wrap-anywhere underline underline-offset-4 hover:no-underline"
                   >
                     {link.label}
                   </a>

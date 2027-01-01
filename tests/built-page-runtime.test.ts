@@ -1,17 +1,21 @@
 import type {
   Element as HappyElement,
   HTMLButtonElement,
+  HTMLElement as HappyHTMLElement,
   HTMLSelectElement,
 } from 'happy-dom'
 import { afterEach, beforeAll, describe, expect, test } from 'bun:test'
 import { existsSync, globSync, readdirSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { Window } from 'happy-dom'
+import sharp from 'sharp'
 import {
   collectInlineScriptHashes,
   extractInlineScripts,
   hashCspSource,
 } from '../src/lib/csp'
 import { createProfileFaq } from '../src/lib/profile-faq'
+import { LINKS } from '../src/lib/constants'
 import { INDEXABLE_PATHS } from '../src/lib/site'
 import {
   PROFESSIONAL_PROFILE,
@@ -110,12 +114,15 @@ function webpSize(bytes: Buffer) {
   }
 }
 
-/** Case studies declare their own built WebP card; every other page keeps og.jpg. */
+/**
+ * Case studies declare their own built WebP card; every other page declares the
+ * home card of its language.
+ */
 function expectedSocialCard(path: string) {
   const isCaseStudy = /^\/(?:en\/projects|proyectos)\//.test(path)
   if (!isCaseStudy)
     return {
-      url: 'https://sgmr.dev/og.jpg',
+      url: `https://sgmr.dev/${/^\/en(\/|$)/.test(path) ? 'og-en.jpg' : 'og.jpg'}`,
       type: 'image/jpeg',
       width: 1200,
       height: 630,
@@ -136,7 +143,7 @@ function languageHref(browser: Window, language: string) {
 }
 
 describe('compiled apex origin', () => {
-  test('uses the independently confirmed apex in all 22 page identities and discovery URLs', () => {
+  test('uses the independently confirmed apex in all 26 page identities and discovery URLs', () => {
     const paths = [
       '/',
       '/en',
@@ -149,7 +156,7 @@ describe('compiled apex origin', () => {
         `/en/projects/${id}`,
       ]),
     ]
-    expect(paths).toHaveLength(22)
+    expect(paths).toHaveLength(26)
     for (const path of paths) {
       const { browser, schema } = openBuiltPage(path, 'es')
       const document = browser.document
@@ -193,9 +200,25 @@ describe('compiled apex origin', () => {
       )
     }
     const sitemap = readFileSync(new URL('dist/sitemap.xml', root), 'utf8')
+    const dates = [
+      '2027-01-01',
+      '2027-01-01',
+      ...Array<string>(4).fill('2026-10-11'),
+      ...PROFESSIONAL_PROFILE.projects.flatMap(({ updatedAt }) => [
+        updatedAt,
+        updatedAt,
+      ]),
+    ]
     expect(
-      Array.from(sitemap.matchAll(/<loc>(.*?)<\/loc>/g), (match) => match[1]),
-    ).toEqual(paths.map((path) => `https://sgmr.dev${path}`))
+      Array.from(
+        sitemap.matchAll(
+          /<url><loc>(.*?)<\/loc><lastmod>(.*?)<\/lastmod><\/url>/g,
+        ),
+        (match) => [match[1], match[2]],
+      ),
+    ).toEqual(
+      paths.map((path, index) => [`https://sgmr.dev${path}`, dates[index]]),
+    )
     expect(readFileSync(new URL('dist/robots.txt', root), 'utf8')).toContain(
       'Sitemap: https://sgmr.dev/sitemap.xml',
     )
@@ -266,14 +289,32 @@ describe('compiled head metadata and structured data', () => {
         const title = JSON.parse(schema!).mainEntity.name as string
         expect(alt).toBe(
           path.startsWith('/en/')
-            ? `${title} interface screenshot`
-            : `Captura de la interfaz de ${title}`,
+            ? `${title}, a project by Sergio Morales Rodríguez, with a screenshot of its interface`
+            : `${title}, proyecto de Sergio Morales Rodríguez, con una captura de su interfaz`,
         )
-        expect(card.url).not.toBe('https://sgmr.dev/og.jpg')
+        expect(card.url).not.toContain('/og')
         // Every case study declares, and really emits, a 1200x630 card.
         expect(card.width).toBe(1200)
         expect(card.height).toBe(630)
       }
+    }
+  })
+
+  test('builds every case-study card from its committed social source', async () => {
+    const pixels = (file: URL) =>
+      sharp(fileURLToPath(file)).removeAlpha().raw().toBuffer()
+    for (const id of caseStudyIds) {
+      const card = expectedSocialCard(`/proyectos/${id}`)
+      const [emitted, source] = await Promise.all([
+        pixels(new URL(`dist${new URL(card.url).pathname}`, root)),
+        pixels(new URL(`src/assets/social/${id}.png`, root)),
+      ])
+      expect(emitted.length).toBe(source.length)
+      let difference = 0
+      for (let index = 0; index < source.length; index += 1)
+        difference += Math.abs(source[index]! - emitted[index]!)
+      // Lossy WebP noise only: a different picture is far above this.
+      expect(difference / source.length).toBeLessThan(4)
     }
   })
 
@@ -412,14 +453,14 @@ describe('compiled Solutec removal and retained Tecandu experience', () => {
       '/',
       'es',
       'Freelance | Tecandu S.L. · España',
-      '01/10/2023 — 23/04/2024',
+      'oct 2023 — abr 2024',
       'Coordinación del equipo de desarrollo y del equipo DevOps',
     ],
     [
       '/en',
       'en',
       'Freelance | Tecandu S.L. · Spain',
-      '01/10/2023 — 23/04/2024',
+      'Oct 2023 — Apr 2024',
       'Coordination of the development team and the DevOps team',
     ],
   ] as const) {
@@ -450,7 +491,9 @@ describe('compiled Solutec removal and retained Tecandu experience', () => {
           .join(' '),
       ).not.toMatch(/solutec/i)
       expect(schema).not.toMatch(/solutec/i)
-      expect(browser.document.querySelectorAll('#proyectos h3')).toHaveLength(8)
+      expect(browser.document.querySelectorAll('#proyectos h3')).toHaveLength(
+        10,
+      )
       const desktopPath = `${locale === 'es' ? '/proyectos' : '/en/projects'}/uploadimg-desktop`
       const desktopCard = browser.document.querySelector(
         `#proyectos a[href="${desktopPath}"]`,
@@ -486,7 +529,7 @@ describe('compiled portfolio content and contact choices', () => {
       '/',
       'es',
       'Sergio Morales Rodríguez, Tech Lead Full Stack. Arquitectura y desarrollo web con Laravel.',
-      'Soy Sergio Morales Rodríguez, de Las Palmas. Desarrollo aplicaciones web y APIs, con experiencia coordinando equipos de desarrollo y DevOps.',
+      'Desarrollo aplicaciones web y APIs, con experiencia coordinando equipos de desarrollo y DevOps.',
       ['Proponer un proyecto', 'Hablar de una oportunidad'],
       [
         'Proyecto para Sergio Morales',
@@ -498,7 +541,7 @@ describe('compiled portfolio content and contact choices', () => {
       '/en',
       'en',
       'Sergio Morales Rodríguez, Full Stack Tech Lead. Web architecture and development with Laravel.',
-      'I’m Sergio Morales Rodríguez, based in Las Palmas. I develop web applications and APIs, with experience coordinating development and DevOps teams.',
+      'I develop web applications and APIs, with experience coordinating development and DevOps teams.',
       ['Propose a project', 'Discuss a career opportunity'],
       ['Project for Sergio Morales', 'Career opportunity for Sergio Morales'],
       'Let’s talk about your team or your next project.',
@@ -510,9 +553,9 @@ describe('compiled portfolio content and contact choices', () => {
       expect(normalize(document.querySelector('#inicio h1')?.textContent)).toBe(
         headline,
       )
-      expect(
-        normalize(document.querySelector('#inicio')?.textContent),
-      ).toContain(intro)
+      expect(normalize(document.querySelector('#inicio p')?.textContent)).toBe(
+        intro,
+      )
       expect(title).toContain('Sergio Morales Rodríguez')
       expect(title).toContain('Laravel')
       expect(description).toContain('Laravel')
@@ -574,6 +617,53 @@ describe('compiled portfolio content and contact choices', () => {
       expect(document.body.textContent).not.toContain('TechLeadProfile')
     })
 
+    test(`keeps the three hero actions with text-only labels at ${path}`, () => {
+      const { browser } = openBuiltPage(path, locale)
+      const actions = Array.from(browser.document.querySelectorAll('#inicio a'))
+      expect(
+        actions.map((action) => [
+          action.getAttribute('href'),
+          normalize(action.textContent),
+        ]),
+      ).toEqual(
+        locale === 'es'
+          ? [
+              ['#proyectos', 'Ver proyectos'],
+              ['#contacto', 'Contactar'],
+              ['/sergio-morales-es.pdf', 'Ver CV (.pdf)'],
+            ]
+          : [
+              ['#proyectos', 'View projects'],
+              ['#contacto', 'Contact'],
+              ['/sergio-morales-en.pdf', 'View CV (.pdf)'],
+            ],
+      )
+      expect(actions[0]?.querySelector('svg')).toBeNull()
+      for (const action of actions.slice(1)) {
+        expect(action.classList.contains('px-3')).toBe(true)
+        expect(action.classList.contains('min-h-12')).toBe(true)
+        expect(action.classList.contains('whitespace-nowrap')).toBe(false)
+      }
+      expect(actions[1]?.classList.contains('sm:px-6')).toBe(true)
+      expect(actions[2]?.classList.contains('sm:px-0')).toBe(true)
+    })
+
+    test(`pairs the hero facts in mobile rows with three columns on larger screens at ${path}`, () => {
+      const { browser } = openBuiltPage(path, locale)
+      const list = browser.document.querySelector('#inicio dl')!
+      expect(list.classList.contains('sm:grid-cols-3')).toBe(true)
+      expect(list.classList.contains('grid-cols-2')).toBe(false)
+      expect(list.children).toHaveLength(3)
+      for (const row of Array.from(list.children)) {
+        expect(row.classList.contains('grid')).toBe(true)
+        expect(row.classList.contains('sm:block')).toBe(true)
+        expect(Array.from(row.children).map((child) => child.tagName)).toEqual([
+          'DT',
+          'DD',
+        ])
+      }
+    })
+
     test(`links capabilities to named cases and the stable Tecandu anchor at ${path}`, () => {
       const { browser } = openBuiltPage(path, locale)
       const home = locale === 'es' ? '/' : '/en'
@@ -606,63 +696,79 @@ describe('compiled portfolio content and contact choices', () => {
     })
   }
 
-  for (const [id, locale, summary, detail, outcome] of [
+  for (const [id, locale, definition, summary, detail, outcome] of [
     [
       'jauntjar',
       'es',
-      'Aplicación privada de viajes con Laravel, creada junto a mi mujer, ingeniera de datos, para planificar destinos y valorar experiencias.',
+      'una aplicación privada de viajes',
+      'Planifica destinos y valora experiencias. Creada con Laravel junto a mi mujer, ingeniera de datos.',
       'Modelado de la información y gestión de destinos',
       'Registro de lugares visitados, planificación de destinos futuros y valoraciones, con mapas y estadísticas de nuestros viajes.',
     ],
     [
       'jauntjar',
       'en',
-      'A private Laravel travel app, built with my wife, a data engineer, to plan destinations and rate experiences.',
+      'a private travel app',
+      'Plan destinations and rate experiences. Built with Laravel together with my wife, a data engineer.',
       'Information modeling and destination management',
       'Visited-place records, future destination planning, and ratings, with maps and statistics for our travels.',
     ],
     [
       'todo-lux',
       'es',
-      'Desarrollo con Laravel de BackOffice, importación BMCAT y backups, desde el análisis de requisitos hasta el frontend y los flujos de eventos y colas.',
+      'un buscador profesional de iluminación',
+      'Desarrollo con Laravel del BackOffice, la importación BMCAT, los backups, el frontend y las colas.',
       'Diseño del sistema de importación de archivos BMCAT',
       'BackOffice y sistema de backups implementados; importación BMCAT, frontend y lógica de eventos y colas desarrollados.',
     ],
     [
       'todo-lux',
       'en',
-      'Laravel development of BackOffice, BMCAT import, and backups, from requirements analysis to the frontend and event and queue flows.',
+      'a professional search engine for lighting products',
+      'Laravel development of the BackOffice, BMCAT import, backups, frontend, and queues.',
       'Design of the BMCAT file import system',
       'BackOffice and backup system implemented; BMCAT import, frontend, and event and queue logic developed.',
     ],
     [
       'basuraleza',
       'es',
-      'Desarrollo del backend y de las aplicaciones web y móvil para caracterizar residuos, con Laravel, Livewire y Quasar Framework.',
+      'la aplicación del Proyecto LIBERA para caracterizar residuos',
+      'Backend, web y móvil desarrollados con Laravel, Livewire y Quasar Framework.',
       'Desarrollo de la aplicación móvil con Quasar Framework',
       'Backend desarrollado con Laravel y aplicaciones web y móvil desarrolladas para la caracterización de residuos.',
     ],
     [
       'basuraleza',
       'en',
-      'Development of backend, web, and mobile applications for waste characterization with Laravel, Livewire, and Quasar Framework.',
+      'the LIBERA project’s app for characterizing litter',
+      'Backend, web, and mobile applications built with Laravel, Livewire, and Quasar Framework.',
       'Mobile application development with Quasar Framework',
       'Laravel backend and web and mobile applications developed for waste characterization.',
     ],
-    ...PROFESSIONAL_PROFILE.projects
-      .slice(3)
-      .flatMap((project) =>
-        (['es', 'en'] as const).map(
-          (locale) =>
-            [
-              project.id,
-              locale,
-              project.summary[locale],
-              project.tasks[locale][0]!,
-              project.result[locale],
-            ] as const,
-        ),
-      ),
+    ...[
+      'rick-y-mau',
+      'calima',
+      'wattly',
+      'tvradar',
+      'duellum',
+      'uploadimg',
+      'uploadimg-desktop',
+    ].flatMap((id) => {
+      const project = PROFESSIONAL_PROFILE.projects.find(
+        (candidate) => candidate.id === id,
+      )!
+      return (['es', 'en'] as const).map(
+        (locale) =>
+          [
+            project.id,
+            locale,
+            project.definition[locale],
+            project.summary[locale],
+            project.tasks[locale][0]!,
+            project.result[locale],
+          ] as const,
+      )
+    }),
   ] as const) {
     test(`adds documented detail beyond the ${id} card in ${locale}`, () => {
       const home = locale === 'es' ? '/' : '/en'
@@ -671,10 +777,11 @@ describe('compiled portfolio content and contact choices', () => {
       const row = homepage.document.querySelector(
         `#proyectos a[href="${path}"]`,
       )
-      // A row is the summary and a plain-text line of at most four technologies.
+      // A row is the definition and summary, then a plain-text line of at most
+      // four technologies.
       expect(row?.querySelectorAll('p').length).toBe(2)
       expect(normalize(row?.querySelectorAll('p')[0]?.textContent)).toBe(
-        summary,
+        `${definition.charAt(0).toUpperCase()}${definition.slice(1)}. ${summary}`,
       )
       const project = PROFESSIONAL_PROFILE.projects.find(
         (candidate) => candidate.id === id,
@@ -695,16 +802,332 @@ describe('compiled portfolio content and contact choices', () => {
         3,
       )
       expect(title).toContain(project.titleFocus[locale])
-      expect(description).toContain(summary)
-      expect(description).toContain(
-        casePage.document.querySelector('h1')?.textContent ?? 'missing title',
-      )
+      const heading =
+        casePage.document.querySelector('h1')?.textContent?.trim() ??
+        'missing title'
+      const lead = `${heading} ${locale === 'es' ? 'es' : 'is'} ${definition}. ${summary}`
+      expect(description).toBe(lead)
+      const leads = casePage.document.querySelectorAll('[data-case-lead]')
+      expect(leads.length).toBe(1)
+      expect(leads[0]!.tagName).toBe('P')
+      expect(normalize(leads[0]!.textContent)).toBe(lead)
       expect(
         article?.querySelector('a[target="_blank"]')?.getAttribute('href'),
       ).toBe(project.evidenceUrl)
       for (const technology of project.technologies)
         expect(normalize(article?.textContent)).toContain(technology)
     })
+  }
+})
+
+describe('compiled Rick y Mau feature', () => {
+  for (const [locale, home, path, contribution, order] of [
+    [
+      'es',
+      '/',
+      '/proyectos/rick-y-mau',
+      /Desarrollé por mi cuenta/,
+      /hamburguesa sin cebolla y unas patatas.*Pagas con tarjeta.*pantalla de cocina.*indicación «sin cebolla».*marcan cada producto al terminarlo.*los dos están hechos.*TPV del mostrador.*pedido completo se puede recoger/,
+    ],
+    [
+      'en',
+      '/en',
+      '/en/projects/rick-y-mau',
+      /I built .* on my own/,
+      /burger without onions and a side of fries.*pay by card.*kitchen display.*“no onions”.*marks off each item.*both are done.*counter’s POS.*whole order.*ready for pickup/,
+    ],
+  ] as const) {
+    test(`promotes one accessible project row with a responsive image in ${locale}`, () => {
+      const { browser } = openBuiltPage(home, locale)
+      const document = browser.document
+      const rows = document.querySelectorAll('#proyectos ol > li')
+      const destination = `a[href="${path}"]`
+      expect(
+        document.querySelectorAll(`#proyectos ${destination}`),
+      ).toHaveLength(1)
+      const row = rows[0]!
+      expect(row.querySelectorAll('a')).toHaveLength(1)
+      const link = row.querySelector(destination)!
+      const heading = link.querySelector('h3')!
+      expect(link.hasAttribute('aria-labelledby')).toBe(false)
+      expect(link.hasAttribute('aria-label')).toBe(false)
+      expect(heading.textContent.trim()).toBe('Rick y Mau')
+
+      const summary = link.querySelector('p')!
+      const technologies = link.querySelectorAll('p')[1]!
+      const namedContent = link.cloneNode(true) as HappyElement
+      for (const decoration of namedContent.querySelectorAll(
+        '[aria-hidden="true"]',
+      ))
+        decoration.remove()
+      // The compiled HTML omits whitespace between these block-level nodes.
+      for (const block of namedContent.querySelectorAll('h3, p')) {
+        block.before(' ')
+        block.after(' ')
+      }
+      expect(namedContent.textContent.replace(/\s+/g, ' ').trim()).toBe(
+        [heading, summary, technologies]
+          .map(({ textContent }) => textContent.trim())
+          .join(' ')
+          .replace(/\s+/g, ' '),
+      )
+      const image = link.querySelector('img')!
+      expect(summary.className).not.toMatch(/line-clamp-\d|truncate/)
+      const following = browser.Node.DOCUMENT_POSITION_FOLLOWING
+      expect(heading.compareDocumentPosition(summary) & following).toBe(
+        following,
+      )
+      expect(summary.compareDocumentPosition(image) & following).toBe(following)
+      expect(image.getAttribute('width')).toBe('1200')
+      expect(image.getAttribute('height')).toBe('640')
+      expect(image.getAttribute('loading')).toBe('lazy')
+      expect(image.getAttribute('sizes')).toContain('calc(100vw - 2rem)')
+      const candidates = image.getAttribute('srcset')!.split(/,\s*/)
+      expect(candidates[0]).toMatch(/rick-y-mau[^ ]*\.avif 320w$/)
+      expect(candidates.at(-1)).toMatch(/rick-y-mau[^ ]*\.avif 1200w$/)
+      expect(
+        Array.from(rows).filter(
+          (entry) =>
+            entry.querySelector('img')?.getAttribute('width') === '1200',
+        ),
+      ).toHaveLength(1)
+    })
+
+    test(`follows one order from payment to pickup in ${locale}`, () => {
+      const { browser } = openBuiltPage(path, locale)
+      const prose = browser.document.querySelectorAll('[data-case-prose]')
+      expect(prose[2]!.textContent).toMatch(order)
+      expect(prose[1]!.textContent).toMatch(contribution)
+    })
+  }
+})
+
+describe('compiled case-study answer and date', () => {
+  const normalize = (text: string | undefined | null) =>
+    text?.replace(/\s+/g, ' ').trim()
+  for (const [locale, prefix, label, rickYMauLabel] of [
+    [
+      'es',
+      '/proyectos',
+      'Actualizado el 24 de diciembre de 2026',
+      'Actualizado el 31 de diciembre de 2026',
+    ],
+    [
+      'en',
+      '/en/projects',
+      'Updated December 24, 2026',
+      'Updated December 31, 2026',
+    ],
+  ] as const) {
+    test(`puts the lead and the updated date after the h1 in ${locale}`, () => {
+      for (const id of caseStudyIds) {
+        const { browser, schema } = openBuiltPage(`${prefix}/${id}`, locale)
+        const document = browser.document
+        const dates = document.querySelectorAll('time[data-case-updated]')
+        expect(dates.length).toBe(1)
+        const isRickYMau = id === 'rick-y-mau'
+        expect(dates[0]!.getAttribute('datetime')).toBe(
+          isRickYMau ? '2026-12-31' : '2026-12-24',
+        )
+        expect(normalize(dates[0]!.textContent)).toBe(
+          isRickYMau ? rickYMauLabel : label,
+        )
+        // Document order: h1, lead, then the author block with the date.
+        const order = Array.from(
+          document.querySelectorAll(
+            'main article h1, [data-case-lead], [data-case-position], [data-case-updated]',
+          ),
+          (element) =>
+            element.tagName === 'H1'
+              ? 'h1'
+              : element
+                  .getAttributeNames()
+                  .find((name) => /^data-case-/.test(name)),
+        )
+        expect(order).toEqual([
+          'h1',
+          'data-case-lead',
+          'data-case-position',
+          'data-case-updated',
+        ])
+        expect(
+          Array.from(document.querySelectorAll('main article p'), (paragraph) =>
+            normalize(paragraph.textContent),
+          ),
+        ).not.toContain(locale === 'es' ? 'Caso de estudio' : 'Case study')
+        // The structured image is the social card the head declares.
+        const data = JSON.parse(schema!)
+        expect(data.mainEntity.image).toBe(
+          document
+            .querySelector('meta[property="og:image"]')
+            ?.getAttribute('content'),
+        )
+        expect(data.mainEntity['@type']).toBe(
+          id === 'calima' ? 'VideoGame' : 'CreativeWork',
+        )
+        expect(data['@graph']).toBeUndefined()
+        expect(
+          document.querySelectorAll('script[type="application/ld+json"]')
+            .length,
+        ).toBe(1)
+      }
+    })
+  }
+})
+
+describe('compiled case-study hero', () => {
+  for (const [locale, prefix, label] of [
+    ['es', '/proyectos', 'Ver proyecto↗'],
+    ['en', '/en/projects', 'View project↗'],
+  ] as const) {
+    test(`offers the project link beside the image in ${locale}`, () => {
+      for (const project of PROFESSIONAL_PROFILE.projects) {
+        const { browser } = openBuiltPage(`${prefix}/${project.id}`, locale)
+        const document = browser.document
+        const column = document.querySelector(
+          'main article [data-case-lead]',
+        )!.parentElement!
+        const visit = column.querySelector('a')!
+        expect(visit.hasAttribute('data-case-visit'), project.id).toBe(true)
+        expect(document.querySelectorAll('[data-case-visit]')).toHaveLength(1)
+        expect(visit.getAttribute('href')).toBe(project.evidenceUrl)
+        expect(visit.getAttribute('target')).toBe('_blank')
+        expect(visit.getAttribute('rel')).toBe('noopener noreferrer')
+        expect(visit.textContent.replace(/\s+/g, ' ').trim()).toBe(label)
+        expect(visit.querySelector('[aria-hidden="true"]')?.textContent).toBe(
+          '↗',
+        )
+        // Same control as the one that closes the page, at least 48px high.
+        const closing = document.querySelector('[data-case-actions] a')!
+        expect(closing.getAttribute('href')).toBe(project.evidenceUrl)
+        const classes = visit.className.split(/\s+/)
+        expect(classes).toContain('min-h-12')
+        for (const name of closing.className.split(/\s+/))
+          expect(classes, name).toContain(name)
+        // Lead, link, then the author block, pushed to the image's bottom.
+        expect(Array.from(column.children, (child) => child.tagName)).toEqual([
+          'P',
+          'A',
+          'DIV',
+        ])
+        expect(column.className).toContain('flex-col')
+        expect(column.lastElementChild!.className).toContain('lg:mt-auto')
+        // The image follows the column, so below lg it comes after the block.
+        expect(column.nextElementSibling?.tagName).toBe('IMG')
+      }
+    })
+  }
+})
+
+describe('compiled scroll reveal', () => {
+  interface FakeObserver {
+    callback: (entries: unknown[]) => void
+    observed: unknown[]
+    unobserved: unknown[]
+  }
+
+  function openHome(path: string, locale: 'es' | 'en') {
+    const observers: FakeObserver[] = []
+    const { browser } = openBuiltPage(path, locale, (browser) => {
+      ;(browser as unknown as Record<string, unknown>).IntersectionObserver =
+        class {
+          record: FakeObserver
+          constructor(callback: (entries: unknown[]) => void) {
+            this.record = { callback, observed: [], unobserved: [] }
+            observers.push(this.record)
+          }
+          observe(element: unknown) {
+            this.record.observed.push(element)
+          }
+          unobserve(element: unknown) {
+            this.record.unobserved.push(element)
+          }
+          disconnect() {}
+        } as never
+    })
+    const elements = Array.from(
+      browser.document.querySelectorAll('[data-animate]'),
+    ) as unknown as HTMLButtonElement[]
+    // happy-dom does not run inline classic scripts from document.write.
+    const run = () =>
+      browser.eval(
+        Array.from(browser.document.querySelectorAll('script')).find(
+          (candidate) => candidate.textContent.includes('trackSection'),
+        )!.textContent,
+      )
+    const reveal = () =>
+      observers.find(({ observed }) => observed.includes(elements[0]))
+    return { browser, elements, observers, run, reveal }
+  }
+
+  test('ships no per-element delay in any built page', () => {
+    const pages = globSync('**/*.html', { cwd: new URL('dist/', root) })
+    expect(pages).toHaveLength(27)
+    for (const page of pages)
+      expect(
+        readFileSync(new URL(`dist/${page}`, root), 'utf8'),
+        page,
+      ).not.toMatch(/data-animate-delay|animateDelay/)
+  })
+
+  for (const [path, locale] of [
+    ['/', 'es'],
+    ['/en', 'en'],
+  ] as const) {
+    test(`staggers only the elements revealed together at ${path}`, () => {
+      const { elements, run, reveal } = openHome(path, locale)
+      expect(elements.length).toBeGreaterThan(10)
+      // Without JavaScript nothing is hidden.
+      for (const element of elements)
+        expect(element.classList.contains('is-hidden')).toBe(false)
+      run()
+      const observer = reveal()!
+      expect(observer.observed).toEqual(elements)
+      const entry = (index: number, isIntersecting = true) => ({
+        target: elements[index],
+        isIntersecting,
+      })
+      observer.callback([
+        entry(0),
+        entry(1),
+        entry(9, false),
+        entry(2),
+        entry(3),
+        entry(4),
+        entry(5),
+      ])
+      expect(
+        elements.slice(0, 6).map((element) => element.style.transitionDelay),
+      ).toEqual(['0ms', '40ms', '80ms', '120ms', '160ms', '160ms'])
+      for (const element of elements.slice(0, 6)) {
+        expect(element.classList.contains('is-visible')).toBe(true)
+        expect(element.classList.contains('is-hidden')).toBe(false)
+      }
+      expect(observer.unobserved).toEqual(elements.slice(0, 6))
+      expect(elements[9]!.classList.contains('is-hidden')).toBe(true)
+      expect(elements[9]!.style.transitionDelay).toBe('')
+      // A late element entering alone waits for nothing.
+      observer.callback([entry(9)])
+      expect(elements[9]!.style.transitionDelay).toBe('0ms')
+      expect(elements[9]!.classList.contains('is-visible')).toBe(true)
+    })
+
+    for (const fallback of ['reduced motion', 'no IntersectionObserver']) {
+      test(`shows everything at once with ${fallback} at ${path}`, () => {
+        const { browser, elements, run, reveal } = openHome(path, locale)
+        const view = browser as unknown as Record<string, unknown>
+        if (fallback === 'reduced motion')
+          view.matchMedia = () => ({ matches: true })
+        else delete view.IntersectionObserver
+        run()
+        expect(reveal()).toBeUndefined()
+        for (const element of elements) {
+          expect(element.classList.contains('is-visible')).toBe(true)
+          expect(element.classList.contains('is-hidden')).toBe(false)
+          expect(element.style.transitionDelay).toBe('')
+        }
+      })
+    }
   }
 })
 
@@ -720,6 +1143,21 @@ describe('compiled page language enhancement', () => {
       )
       expect(languageHref(browser, 'es')).toBe('/#proyectos')
       expect(languageHref(browser, 'en')).toBe('/en#proyectos')
+      const links = Array.from(
+        browser.document.querySelectorAll('a[data-language-link]'),
+      )
+      expect(
+        links.map((link) => [
+          link.textContent.trim(),
+          link.getAttribute('aria-label'),
+          link.getAttribute('lang'),
+          link.getAttribute('hreflang'),
+          link.getAttribute('aria-current'),
+        ]),
+      ).toEqual([
+        ['ES', 'ES, Español', 'es', 'es', locale === 'es' ? 'page' : null],
+        ['EN', 'EN, English', 'en', 'en', locale === 'en' ? 'page' : null],
+      ])
       browser.location.hash = '#contacto'
       browser.dispatchEvent(new browser.HashChangeEvent('hashchange'))
       expect(languageHref(browser, 'es')).toBe('/#contacto')
@@ -1065,6 +1503,7 @@ describe('compiled home headings and FAQ', () => {
       )
       expect(spans[1]?.className).toContain('block')
       expect(spans[1]?.className).toContain('font-display')
+      expect(spans[1]?.className).toContain('tracking-[-0.045em]')
       // Optical size is pinned so the headline width does not depend on the
       // font size and the metric-matched fallback stays valid at every width.
       expect(spans[1]?.className).toContain(
@@ -1161,8 +1600,15 @@ describe('compiled home headings and FAQ', () => {
           links.map((link) => [
             normalize(link.textContent),
             link.getAttribute('href'),
+            link.getAttribute('aria-label'),
           ]),
-        ).toEqual(faq[index]!.links.map((link) => [link.label, link.href]))
+        ).toEqual(
+          faq[index]!.links.map((link) => [
+            link.label,
+            link.href,
+            link.accessibleLabel ?? null,
+          ]),
+        )
         for (const [linkIndex, link] of links.entries()) {
           if (faq[index]!.links[linkIndex]!.external) {
             expect(link.getAttribute('target')).toBe('_blank')
@@ -1201,6 +1647,26 @@ describe('compiled home headings and FAQ', () => {
       expect(document.documentElement.innerHTML).not.toContain('FAQPage')
     })
 
+    test(`lists the full project titles in two columns with room to wrap at ${path}`, () => {
+      const { browser } = openBuiltPage(path, locale)
+      const projectAnswer = browser.document.querySelectorAll(
+        '#preguntas-frecuentes [data-faq-item]',
+      )[2]!
+      const list = projectAnswer.querySelector('ul')!
+      const links = Array.from(list.querySelectorAll('a'))
+      expect(links.map((link) => normalize(link.textContent))).toEqual(
+        PROFESSIONAL_PROFILE.projects.map((project) => project.title[locale]),
+      )
+      expect(list.classList.contains('min-[320px]:grid-cols-2')).toBe(true)
+      for (const link of links) {
+        expect(link.classList.contains('min-h-11')).toBe(true)
+        expect(link.classList.contains('wrap-anywhere')).toBe(true)
+        expect(link.getAttribute('aria-label')).toContain(
+          normalize(link.textContent) ?? '',
+        )
+      }
+    })
+
     test(`stacks the home sections in one column in nav order at ${path}`, () => {
       const { browser } = openBuiltPage(path, locale)
       const document = browser.document
@@ -1236,12 +1702,12 @@ describe('compiled home headings and FAQ', () => {
       )
     })
 
-    test(`lists eight numbered project rows with at most four technologies at ${path}`, () => {
+    test(`lists ten numbered project rows with at most four technologies at ${path}`, () => {
       const { browser } = openBuiltPage(path, locale)
       const rows = Array.from(
         browser.document.querySelectorAll('#proyectos ol > li'),
       )
-      expect(rows).toHaveLength(8)
+      expect(rows).toHaveLength(10)
       const prefix = locale === 'es' ? '/proyectos' : '/en/projects'
       for (const [index, row] of rows.entries()) {
         const project = PROFESSIONAL_PROFILE.projects[index]!
@@ -1253,8 +1719,9 @@ describe('compiled home headings and FAQ', () => {
         expect(normalize(link.querySelector('h3')?.textContent)).toBe(
           project.title[locale],
         )
+        const [summary, technologyLine] = link.querySelectorAll('p')
         const technologies = (
-          normalize(link.querySelectorAll('p')[1]?.textContent) ?? ''
+          normalize(technologyLine?.textContent) ?? ''
         ).split(' · ')
         expect(technologies.length).toBeGreaterThan(0)
         expect(technologies.length).toBeLessThanOrEqual(4)
@@ -1263,6 +1730,32 @@ describe('compiled home headings and FAQ', () => {
         )
         expect(link.querySelector('.tech-tag')).toBeNull()
         expect(link.getAttribute('class')).toContain('min-h-11')
+        expect(summary?.className).not.toMatch(/line-clamp-\d|truncate/)
+        const thumbnail = link.querySelector('img')!
+        if (index > 0) {
+          expect(summary?.parentElement).toBe(technologyLine?.parentElement)
+          for (const placement of [
+            'col-span-2',
+            'row-start-2',
+            'lg:col-span-1',
+          ])
+            expect(summary?.parentElement?.classList.contains(placement)).toBe(
+              true,
+            )
+          expect(thumbnail.classList.contains('row-start-1')).toBe(true)
+          expect(thumbnail.classList.contains('row-span-2')).toBe(false)
+          expect(thumbnail.getAttribute('sizes')).toBe(
+            '(min-width: 1024px) 176px, 104px',
+          )
+          expect(
+            link.classList.contains('sm:grid-cols-[minmax(0,1fr)_11rem]'),
+          ).toBe(false)
+          expect(
+            link
+              .querySelector('h3')
+              ?.parentElement?.classList.contains('self-center'),
+          ).toBe(true)
+        }
         // Number and arrow are decorative; the separator never starts a line.
         expect(
           link.querySelector('[data-row-number]')?.getAttribute('aria-hidden'),
@@ -1273,9 +1766,10 @@ describe('compiled home headings and FAQ', () => {
         expect(link.querySelector('[data-row-arrow]')?.textContent.trim()).toBe(
           '→',
         )
-        expect(link.querySelector('img')?.getAttribute('alt')).toBe('')
-        const techLine = link.querySelectorAll('p')[1]!.textContent
-        expect(techLine).toBe(project.technologies.slice(0, 4).join('\u00a0· '))
+        expect(thumbnail.getAttribute('alt')).toBe('')
+        expect(technologyLine?.textContent).toBe(
+          project.technologies.slice(0, 4).join('\u00a0· '),
+        )
       }
       const heading = browser.document.querySelector('#proyectos h2')
       expect(
@@ -1300,6 +1794,15 @@ describe('compiled home headings and FAQ', () => {
 describe('compiled lower home sections', () => {
   const normalize = (text: string | undefined | null) =>
     text?.replace(/\s+/g, ' ').trim()
+  const periods = {
+    es: ['dic 2023 — Actualidad', 'oct 2023 — abr 2024', 'jun 2020 — oct 2020'],
+    en: ['Dec 2023 — Present', 'Oct 2023 — Apr 2024', 'Jun 2020 — Oct 2020'],
+  }
+  const periodValues = [
+    ['2023-12'],
+    ['2023-10', '2024-04'],
+    ['2020-06', '2020-10'],
+  ]
   const numberOf = (section: ReturnType<Window['document']['querySelector']>) =>
     normalize(section?.querySelector('h2 [data-section-number]')?.textContent)
   const titleOf = (section: ReturnType<Window['document']['querySelector']>) =>
@@ -1377,10 +1880,21 @@ describe('compiled lower home sections', () => {
       for (const [index, row] of rows.entries()) {
         const experience = experiences[index]!
         expect(row.className).not.toMatch(/rounded|bento-card|surface-panel/)
+        const period = row.querySelector('[data-experience-period]')!
+        expect(normalize(period.textContent)).toBe(periods[locale][index])
         expect(
-          normalize(row.querySelector('[data-experience-period]')?.textContent),
-        ).toMatch(
-          /^\d{2}\/\d{2}\/\d{4} — (\d{2}\/\d{2}\/\d{4}|Actualidad|Current)/,
+          Array.from(period.querySelectorAll('time'), (time) =>
+            time.getAttribute('datetime'),
+          ),
+        ).toEqual(periodValues[index]!)
+        // Each <time> holds one month; the ongoing label is plain text.
+        for (const time of period.querySelectorAll('time'))
+          expect(normalize(time.textContent)).toMatch(/^[A-Za-z]{3} \d{4}$/)
+        expect(period.className).toContain('whitespace-nowrap')
+        expect(normalize(period.nextElementSibling?.textContent)).toBe(
+          experience.status === 'current'
+            ? 'Freelance'
+            : `${locale === 'es' ? 'Finalizado' : 'Completed'} · Freelance`,
         )
         expect(normalize(row.querySelector('h3')?.textContent)).toBe(
           experience.title[locale],
@@ -1430,17 +1944,22 @@ describe('compiled lower home sections', () => {
       const capabilities = PROFESSIONAL_PROFILE.capabilities
       expect(columns).toHaveLength(4)
       expect(columns[0]?.closest('ol')?.className).toContain('lg:grid-cols-4')
+      expect(
+        section.querySelector('h2')?.parentElement?.querySelector('p'),
+      ).toBeNull()
       expect(section.querySelector('.tech-tag, .bento-card')).toBeNull()
       for (const [index, column] of columns.entries()) {
         const capability = capabilities[index]!
         expect(normalize(column.querySelector('h3')?.textContent)).toBe(
           capability.label[locale],
         )
-        expect(
-          normalize(
-            column.querySelector('[data-capability-tech]')?.textContent,
-          ),
-        ).toBe(capability.technologies.join(' · '))
+        const techList = column.querySelector('[data-capability-tech]')
+        if (capability.id === 'technical-coordination')
+          expect(techList).toBeNull()
+        else
+          expect(normalize(techList?.textContent)).toBe(
+            capability.technologies.join(' · '),
+          )
         expect(
           normalize(
             column.querySelector('p:not([data-capability-tech])')?.textContent,
@@ -1489,6 +2008,21 @@ describe('compiled lower home sections', () => {
       expect(email?.className).toContain('font-display')
       expect(email?.className).toContain('min-h-11')
       expect(email?.className).toMatch(/text-\[clamp\(/)
+      expect(
+        Array.from(section.querySelectorAll('p'), (p) =>
+          normalize(p.textContent),
+        ),
+      ).toEqual(
+        locale === 'es'
+          ? [
+              'Escríbeme si buscas un perfil técnico para tu equipo o ayuda para desarrollar un producto.',
+              'Ubicado en Las Palmas, España. Experiencia freelance en backend, frontend y aplicaciones web y móviles.',
+            ]
+          : [
+              'Email me if you’re hiring for a technical role or need help building a product.',
+              'Based in Las Palmas, Spain. Freelance experience across backend, frontend, and web and mobile applications.',
+            ],
+      )
       const choices = Array.from(
         section.querySelectorAll('a[href*="?subject="]'),
       )
@@ -1496,15 +2030,13 @@ describe('compiled lower home sections', () => {
         ...contactLinks,
       ])
       expect(choices[0]?.className).toBe(choices[1]?.className)
-      for (const [name, href] of [
-        ['LinkedIn', PROFESSIONAL_PROFILE.links.linkedin],
-        ['GitHub', PROFESSIONAL_PROFILE.links.github],
-      ] as const) {
-        const link = section.querySelector(`a[href="${href}"]`)
-        expect(link, name).not.toBeNull()
-        expect(link?.getAttribute('target')).toBe('_blank')
-        expect(link?.getAttribute('rel')).toBe('noopener noreferrer')
-      }
+      const profiles = Array.from(section.querySelectorAll('ul > li > a'))
+      expect(profiles.map((link) => link.getAttribute('href'))).toEqual([
+        LINKS.linkedin,
+        LINKS.github,
+        LINKS.manfred,
+      ])
+      expect(email?.classList.contains('wrap-anywhere')).toBe(true)
       const cv = PROFESSIONAL_PROFILE.cvUrls[locale]
       expect(browser.document.querySelector(`a[href="${cv}"]`)).not.toBeNull()
       for (const link of section.querySelectorAll('a'))
@@ -1519,11 +2051,14 @@ describe('compiled lower home sections', () => {
         expect(choice.className.split(/\s+/)).toContain(
           "after:content-['→'_/_'']",
         )
-      for (const [name, href] of [
-        ['LinkedIn', PROFESSIONAL_PROFILE.links.linkedin],
-        ['GitHub', PROFESSIONAL_PROFILE.links.github],
-      ] as const) {
-        const link = section.querySelector(`a[href="${href}"]`)!
+      for (const [index, name] of ['LinkedIn', 'GitHub', 'Manfred'].entries()) {
+        const link = profiles[index]!
+        expect(link.getAttribute('target')).toBe('_blank')
+        expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+        expect(link.classList.contains('flex')).toBe(true)
+        expect(link.classList.contains('min-h-12')).toBe(true)
+        expect(link.className).toBe(profiles[0]!.className)
+        expect(link.getAttribute('aria-label')).toBe(`${name} @sergiogmr`)
         const arrows = Array.from(link.querySelectorAll('[aria-hidden="true"]'))
         expect(arrows.map((arrow) => arrow.textContent.trim())).toEqual(['↗'])
         const clone = link.cloneNode(true) as typeof link
@@ -1586,6 +2121,68 @@ describe('compiled stylesheet scope and tokens', () => {
     expect(stylesheet()).toMatch(/content:\s*"→"\s*\/\s*""/)
   })
 
+  test('offsets page scroll padding on header controls at each breakpoint', () => {
+    const { browser } = openBuiltPage('/', 'es')
+    const document = browser.document
+    const css = stylesheet()
+    const viewportQuery =
+      /@media\s*\(width\s*>=\s*([\d.]+rem)\)\s*\{((?:[^{}]+\{[^{}]*\})+)\}/g
+    const rootPadding = (rules: string) =>
+      /(?:^|[{}])\s*html\s*\{[^{}]*\bscroll-padding-top:\s*([\d.]+rem)/.exec(
+        rules,
+      )?.[1]
+
+    const viewportRules = Array.from(css.matchAll(viewportQuery))
+    const desktopViewport = viewportRules.find((match) =>
+      rootPadding(match[2]!),
+    )
+    expect(desktopViewport).toBeDefined()
+    const [, desktopWidth, desktopRootRules] = desktopViewport!
+    const desktopRules = viewportRules
+      .filter((match) => match[1] === desktopWidth)
+      .map((match) => match[2])
+      .join('')
+    const baseRules = css.replace(viewportQuery, '')
+
+    for (const [rules, padding] of [
+      [baseRules, rootPadding(baseRules)],
+      [desktopRules, rootPadding(desktopRootRules!)],
+    ] as const) {
+      expect(padding).toBeDefined()
+      const offsets = Array.from(
+        rules.matchAll(
+          /\.([^\s{}]+)\s+:is\(a,\s*button,\s*select\)\s*\{\s*scroll-margin-top:\s*(-[\d.]+rem)\s*;?\s*\}/g,
+        ),
+        ([, name, margin]) => [name!.replace(/\\(.)/g, '$1'), margin],
+      )
+      expect(offsets.map(([, margin]) => margin)).toEqual([`-${padding}`])
+      const [className] = offsets[0]!
+      expect(
+        Array.from(document.querySelectorAll('[class]'))
+          .filter((element) => element.classList.contains(className!))
+          .map((element) => element.tagName),
+      ).toEqual(['HEADER'])
+    }
+  })
+
+  for (const [path, locale] of [
+    ['/#contacto', 'es'],
+    ['/en#contacto', 'en'],
+  ] as const) {
+    test(`ships the instant-scroll utility without changing static page scrolling at ${path}`, () => {
+      const { browser } = openBuiltPage(path, locale)
+      expect(
+        browser.document.documentElement.classList.contains('scroll-auto'),
+      ).toBe(false)
+      expect(
+        browser.document.getElementById('contacto')?.getAttribute('style'),
+      ).toBeNull()
+      const css = stylesheet()
+      expect(css).toMatch(/\.scroll-auto\s*\{\s*scroll-behavior:\s*auto\s*\}/)
+      expect(css).not.toContain('contact-fonts-pending')
+    })
+  }
+
   test('compiles the mobile nav mask into the stylesheet without inline styles', () => {
     const css = stylesheet()
     const gradient =
@@ -1629,6 +2226,14 @@ describe('compiled header identity', () => {
       expect(text).toContain(
         locale === 'es' ? 'Disponible para colaborar' : 'Open to collaborate',
       )
+      const separators = Array.from(
+        strip?.querySelectorAll('[aria-hidden="true"]') ?? [],
+      ).filter((node) => node.textContent.trim() === '/')
+      expect(separators).toHaveLength(2)
+      for (const separator of separators) {
+        expect(separator.classList.contains('hidden')).toBe(true)
+        expect(separator.classList.contains('sm:inline')).toBe(true)
+      }
       expect(strip?.closest('header')).toBeNull()
     })
 
@@ -1673,6 +2278,173 @@ describe('compiled section navigation', () => {
   const labels = {
     es: ['Proyectos', 'Experiencia', 'Stack', 'FAQ', 'Contacto'],
     en: ['Projects', 'Experience', 'Stack', 'FAQ', 'Contact'],
+  }
+
+  function openTrackedPage(
+    path: string,
+    locale: 'es' | 'en',
+    withObserver = true,
+    configureBrowser?: (browser: Window) => void,
+  ) {
+    const observers: {
+      callback: (entries: unknown[]) => void
+      observed: { id: string }[]
+    }[] = []
+    const { browser } = openBuiltPage(path, locale, (browser) => {
+      configureBrowser?.(browser)
+      const globals = browser as unknown as Record<string, unknown>
+      if (!withObserver) {
+        delete globals.IntersectionObserver
+        return
+      }
+      globals.IntersectionObserver = class {
+        observed: { id: string }[] = []
+        constructor(callback: (entries: unknown[]) => void) {
+          observers.push({ callback, observed: this.observed })
+        }
+        observe(element: { id: string }) {
+          this.observed.push(element)
+        }
+        unobserve() {}
+        disconnect() {}
+      }
+    })
+    const document = browser.document
+    // happy-dom does not run inline classic scripts from document.write.
+    const script = Array.from(document.querySelectorAll('script')).find(
+      (candidate) => candidate.textContent.includes('trackSection'),
+    )
+    expect(script, 'the shell script is inlined').toBeDefined()
+    const run = () => browser.eval(script!.textContent)
+    const current = () =>
+      Array.from(
+        document.querySelectorAll('[data-section-link][aria-current]'),
+      ).map((link) => link.getAttribute('href')?.split('#')[1])
+    const report = (id: string, isIntersecting: boolean) => {
+      const spy = observers.find(({ observed }) =>
+        observed.some((element) => element.id === 'proyectos'),
+      )
+      expect(spy, 'a section observer is registered').toBeDefined()
+      spy!.callback([{ target: document.getElementById(id), isIntersecting }])
+    }
+    return { browser, run, current, report }
+  }
+
+  function simulatePageScroll(browser: Window, pageHeight: number) {
+    let position = 0
+    let heightReads = 0
+    Object.defineProperties(browser.document.scrollingElement, {
+      clientHeight: { get: () => browser.innerHeight },
+      scrollHeight: {
+        get: () => {
+          heightReads++
+          return pageHeight
+        },
+      },
+      scrollTop: { get: () => position },
+    })
+    Object.defineProperty(browser, 'scrollY', { get: () => position })
+    return {
+      scroll: (y: number) => {
+        position = y
+        browser.dispatchEvent(new browser.Event('scroll'))
+      },
+      heightReads: () => heightReads,
+      setHeight: (height: number) => {
+        pageHeight = height
+      },
+    }
+  }
+
+  function nextBrowserTask(browser: Window) {
+    return new Promise<void>((resolve) => {
+      browser.setTimeout(resolve, 0)
+    })
+  }
+
+  test('preserves a scroll-auto class that was already present', async () => {
+    const { browser, run } = openTrackedPage('/#proyectos', 'es')
+    const html = browser.document.documentElement
+    html.classList.add('scroll-auto')
+    run()
+    browser.dispatchEvent(new browser.Event('pageshow'))
+    await nextBrowserTask(browser)
+    expect(html.classList.contains('scroll-auto')).toBe(true)
+  })
+
+  test('keeps the normal scroll preference on a case-study fragment', () => {
+    const { browser, run } = openTrackedPage(
+      '/proyectos/rick-y-mau#main-content',
+      'es',
+    )
+    run()
+    expect(
+      browser.document.documentElement.classList.contains('scroll-auto'),
+    ).toBe(false)
+  })
+
+  for (const [path, locale, withObserver] of [
+    ['/', 'es', true],
+    ['/en', 'en', false],
+    ['/proyectos/jauntjar', 'es', true],
+    ['/en/acezone/tos', 'en', false],
+  ] as const) {
+    test(`scrolls the focused link only as far as needed at ${path}`, () => {
+      const { browser, run } = openTrackedPage(path, locale, withObserver)
+      expect('IntersectionObserver' in browser).toBe(withObserver)
+      const doc = browser.document
+      const nav = doc.querySelector<HappyHTMLElement>('[data-section-nav]')!
+      const experience = nav.querySelector<HappyHTMLElement>(
+        'a[href$="#experiencia"]',
+      )!
+      const contact = nav.querySelector<HappyHTMLElement>('a:last-child')!
+      const width = () => browser.innerWidth - 32
+      nav.style.paddingRight = '48px'
+      Object.defineProperties(nav, {
+        clientWidth: { get: width },
+        scrollWidth: { value: 509 },
+      })
+      nav.getBoundingClientRect = () => new browser.DOMRect(16, 0, width(), 44)
+      experience.getBoundingClientRect = () =>
+        new browser.DOMRect(115 - nav.scrollLeft, 0, 100, 44)
+      contact.getBoundingClientRect = () =>
+        new browser.DOMRect(395 - nav.scrollLeft, 0, 82, 44)
+      const unexpectedScroll = () => {
+        throw new Error('section focus must only change the nav scrollLeft')
+      }
+      browser.scrollTo = unexpectedScroll
+      nav.scrollTo = unexpectedScroll
+      experience.scrollIntoView = unexpectedScroll
+      contact.scrollIntoView = unexpectedScroll
+      Object.defineProperty(browser, 'scrollY', { value: 380 })
+      browser.innerWidth = 390
+      run()
+
+      nav.scrollLeft = 120
+      contact.focus()
+      expect(nav.scrollLeft).toBe(120)
+      expect(doc.activeElement).toBe(contact)
+
+      browser.innerWidth = 320
+      browser.dispatchEvent(new browser.Event('resize'))
+      expect(nav.scrollLeft).toBe(173)
+      expect(doc.activeElement).toBe(contact)
+      browser.innerWidth = 768
+      browser.dispatchEvent(new browser.Event('resize'))
+      expect(nav.scrollLeft).toBe(173)
+      nav.scrollLeft = 0 // Simulate native clamping when overflow disappears.
+      browser.innerWidth = 390
+      browser.dispatchEvent(new browser.Event('resize'))
+      expect(nav.scrollLeft).toBe(103)
+
+      experience.focus()
+      expect(nav.scrollLeft).toBe(99)
+      expect(doc.activeElement).toBe(experience)
+      contact.focus()
+      expect(nav.scrollLeft).toBe(103)
+      expect(doc.activeElement).toBe(contact)
+      expect(browser.scrollY).toBe(380)
+    })
   }
 
   for (const [path, locale, label, home] of pagesByLocale) {
@@ -1747,42 +2519,9 @@ describe('compiled section navigation', () => {
     })
 
     test(`marks the section in view with aria-current from the observer at ${path}`, () => {
-      const observers: {
-        callback: (entries: unknown[]) => void
-        observed: { id: string }[]
-      }[] = []
-      const { browser } = openBuiltPage(path, locale, (browser) => {
-        ;(browser as unknown as Record<string, unknown>).IntersectionObserver =
-          class {
-            observed: { id: string }[] = []
-            constructor(callback: (entries: unknown[]) => void) {
-              observers.push({ callback, observed: this.observed })
-            }
-            observe(element: { id: string }) {
-              this.observed.push(element)
-            }
-            unobserve() {}
-            disconnect() {}
-          } as never
-      })
-      const document = browser.document
-      // happy-dom does not run inline classic scripts from document.write.
-      const script = Array.from(document.querySelectorAll('script')).find(
-        (candidate) => candidate.textContent.includes('trackSection'),
-      )
-      expect(script, 'the shell script is inlined').toBeDefined()
-      browser.eval(script!.textContent)
-      const current = () =>
-        Array.from(
-          document.querySelectorAll('[data-section-link][aria-current]'),
-        ).map((link) => link.getAttribute('href')?.split('#')[1])
-      const spy = observers.find(({ observed }) =>
-        observed.some((element) => element.id === 'proyectos'),
-      )
-      expect(spy, 'a section observer is registered').toBeDefined()
+      const { run, current, report } = openTrackedPage(path, locale)
+      run()
       expect(current()).toEqual([])
-      const report = (id: string, isIntersecting: boolean) =>
-        spy!.callback([{ target: document.getElementById(id), isIntersecting }])
       report('experiencia', true)
       expect(current()).toEqual(['experiencia'])
       report('habilidades', true)
@@ -1794,6 +2533,364 @@ describe('compiled section navigation', () => {
       expect(current()).toEqual(['preguntas-frecuentes'])
       report('inicio', true)
       expect(current()).toEqual([])
+    })
+
+    test(`prefers Contact only at the end when it shares the band with FAQ at ${path}`, () => {
+      const { browser, run, current, report } = openTrackedPage(path, locale)
+      const { scroll, heightReads } = simulatePageScroll(browser, 9_000)
+      browser.innerWidth = 1920
+      browser.innerHeight = 1080
+      const historyLength = browser.history.length
+      const unexpectedScroll = () => {
+        throw new Error(
+          'section tracking must leave page scroll to the browser',
+        )
+      }
+      browser.scrollTo = unexpectedScroll
+      browser.scrollBy = unexpectedScroll
+
+      run()
+      report('preguntas-frecuentes', true)
+      report('contacto', true)
+      expect(current()).toEqual(['preguntas-frecuentes'])
+      expect(languageHref(browser, 'es')).toBe('/#preguntas-frecuentes')
+      expect(languageHref(browser, 'en')).toBe('/en#preguntas-frecuentes')
+
+      const readsBeforeScroll = heightReads()
+      scroll(7600)
+      scroll(7900)
+      expect(heightReads()).toBe(readsBeforeScroll)
+
+      // Scrolling can hit the end without either overlap changing.
+      scroll(7919.5)
+      expect(current()).toEqual(['contacto'])
+      expect(languageHref(browser, 'es')).toBe('/#contacto')
+      expect(languageHref(browser, 'en')).toBe('/en#contacto')
+
+      scroll(7900)
+      expect(current()).toEqual(['preguntas-frecuentes'])
+      expect(languageHref(browser, 'es')).toBe('/#preguntas-frecuentes')
+      expect(languageHref(browser, 'en')).toBe('/en#preguntas-frecuentes')
+      expect(browser.location.hash).toBe('')
+      expect(browser.history.length).toBe(historyLength)
+    })
+
+    test(`follows the resized page end even when Contact never crosses the band at ${path}`, () => {
+      const { browser, run, current, report } = openTrackedPage(
+        `${path}#contacto`,
+        locale,
+      )
+      const { scroll, setHeight } = simulatePageScroll(browser, 8_100)
+      browser.innerWidth = 1440
+      browser.innerHeight = 1120
+      run()
+      scroll(6980)
+      report('preguntas-frecuentes', true)
+      expect(current()).toEqual(['contacto'])
+      expect(languageHref(browser, 'es')).toBe('/#contacto')
+      expect(languageHref(browser, 'en')).toBe('/en#contacto')
+
+      setHeight(8_300)
+      browser.dispatchEvent(new browser.Event('resize'))
+      expect(current()).toEqual(['preguntas-frecuentes'])
+      scroll(7180)
+      expect(current()).toEqual(['contacto'])
+      expect(languageHref(browser, 'es')).toBe('/#contacto')
+      expect(languageHref(browser, 'en')).toBe('/en#contacto')
+      expect(browser.location.hash).toBe('#contacto')
+    })
+
+    test(`uses an instant initial jump while web fonts settle at ${path}`, async () => {
+      const { browser, run, current, report } = openTrackedPage(
+        `${path}#contacto`,
+        locale,
+      )
+      const { scroll, setHeight } = simulatePageScroll(browser, 9_000)
+      const html = browser.document.documentElement
+      Object.defineProperty(browser, 'performance', {
+        value: { now: browser.performance.now.bind(browser.performance) },
+      })
+      const contact = browser.document.getElementById('contacto')!
+      const unexpectedScroll = () => {
+        throw new Error('font readiness must leave page scroll to the browser')
+      }
+      browser.scroll = unexpectedScroll
+      browser.scrollTo = unexpectedScroll
+      browser.scrollBy = unexpectedScroll
+      contact.scrollIntoView = unexpectedScroll
+      browser.innerHeight = 1080
+      let finishLoadingFonts = () => {}
+      const ready = new Promise<void>((resolve) => {
+        finishLoadingFonts = resolve
+      })
+      Object.defineProperty(browser.document, 'fonts', { value: { ready } })
+      expect(html.classList.contains('scroll-auto')).toBe(false)
+      run()
+      expect(html.classList.contains('scroll-auto')).toBe(true)
+      scroll(7900)
+      report('preguntas-frecuentes', true)
+      expect(current()).toEqual(['preguntas-frecuentes'])
+
+      const position = browser.scrollY
+      browser.dispatchEvent(new browser.Event('pageshow'))
+      await nextBrowserTask(browser)
+      expect(html.classList.contains('scroll-auto')).toBe(true)
+      setHeight(8_980)
+      finishLoadingFonts()
+      await ready
+      expect(html.classList.contains('scroll-auto')).toBe(true)
+      await nextBrowserTask(browser)
+      expect(html.classList.contains('scroll-auto')).toBe(false)
+      expect(browser.scrollY).toBe(position)
+      expect(current()).toEqual(['contacto'])
+      expect(languageHref(browser, 'es')).toBe('/#contacto')
+      expect(languageHref(browser, 'en')).toBe('/en#contacto')
+    })
+
+    test(`restores the reading position and scroll preference without animation frames at ${path}`, async () => {
+      const { browser, run, current, report } = openTrackedPage(
+        `${path}#proyectos`,
+        locale,
+        true,
+        (browser) => {
+          Object.defineProperty(browser, 'performance', {
+            value: {
+              now: browser.performance.now.bind(browser.performance),
+              getEntriesByType: (type: string) =>
+                type === 'navigation' ? [{ type: 'back_forward' }] : [],
+            },
+          })
+        },
+      )
+      const { scroll } = simulatePageScroll(browser, 9_000)
+      const html = browser.document.documentElement
+      Object.defineProperty(browser, 'requestAnimationFrame', {
+        value: () => undefined,
+      })
+      let finishLoadingFonts = () => {}
+      const ready = new Promise<void>((resolve) => {
+        finishLoadingFonts = resolve
+      })
+      Object.defineProperty(browser.document, 'fonts', { value: { ready } })
+      const contact = browser.document.getElementById('contacto')!
+      const unexpectedScroll = () => {
+        throw new Error(
+          'history restoration must leave scrolling to the browser',
+        )
+      }
+      browser.scroll = unexpectedScroll
+      browser.scrollTo = unexpectedScroll
+      browser.scrollBy = unexpectedScroll
+      contact.scrollIntoView = unexpectedScroll
+      const historyLength = browser.history.length
+      const position = 7531
+      scroll(position)
+
+      expect(html.classList.contains('scroll-auto')).toBe(false)
+      run()
+      expect(html.classList.contains('scroll-auto')).toBe(true)
+      report('contacto', true)
+      browser.dispatchEvent(new browser.Event('pageshow'))
+      expect(html.classList.contains('scroll-auto')).toBe(true)
+      finishLoadingFonts()
+      await ready
+      expect(html.classList.contains('scroll-auto')).toBe(true)
+      await nextBrowserTask(browser)
+      expect(html.classList.contains('scroll-auto')).toBe(false)
+      expect(current()).toEqual(['contacto'])
+      expect(languageHref(browser, 'es')).toBe('/#contacto')
+      expect(languageHref(browser, 'en')).toBe('/en#contacto')
+      expect(browser.scrollY).toBe(position)
+      expect(browser.location.hash).toBe('#proyectos')
+      expect(browser.history.length).toBe(historyLength)
+    })
+
+    test(`keeps regular section links smooth after opening the home without a fragment at ${path}`, () => {
+      const { browser, run } = openTrackedPage(path, locale, false)
+      const html = browser.document.documentElement
+      expect(html.classList.contains('scroll-auto')).toBe(false)
+      run()
+      expect(html.classList.contains('scroll-auto')).toBe(false)
+
+      browser.location.hash = '#contacto'
+      browser.dispatchEvent(new browser.HashChangeEvent('hashchange'))
+      expect(html.classList.contains('scroll-auto')).toBe(false)
+    })
+
+    test(`leaves the language links at the top when the page cannot scroll at ${path}`, () => {
+      const { browser, run, current, report } = openTrackedPage(path, locale)
+      const { scroll } = simulatePageScroll(browser, 1080)
+      browser.innerHeight = 1080
+      run()
+      report('inicio', true)
+      scroll(0)
+      expect(current()).toEqual([])
+      expect(languageHref(browser, 'es')).toBe('/')
+      expect(languageHref(browser, 'en')).toBe('/en')
+    })
+
+    test(`updates both language links on scroll without changing the address at ${path}`, () => {
+      const { browser, run, report } = openTrackedPage(path, locale)
+      const historyLength = browser.history.length
+      expect(languageHref(browser, 'es')).toBe('/')
+      expect(languageHref(browser, 'en')).toBe('/en')
+
+      run()
+      report('inicio', true)
+      report('inicio', false)
+      report('contacto', true)
+      expect(languageHref(browser, 'es')).toBe('/#contacto')
+      expect(languageHref(browser, 'en')).toBe('/en#contacto')
+      expect(browser.location.hash).toBe('')
+      expect(browser.history.length).toBe(historyLength)
+
+      report('contacto', false)
+      report('inicio', true)
+      expect(languageHref(browser, 'es')).toBe('/')
+      expect(languageHref(browser, 'en')).toBe('/en')
+    })
+
+    test(`preserves an initial fragment until the page moves away from its section at ${path}`, () => {
+      const { browser, run, report } = openTrackedPage(
+        `${path}#proyectos`,
+        locale,
+      )
+      const historyLength = browser.history.length
+      run()
+      report('inicio', true)
+      expect(languageHref(browser, 'es')).toBe('/#proyectos')
+      expect(languageHref(browser, 'en')).toBe('/en#proyectos')
+
+      report('inicio', false)
+      report('experiencia', true)
+      expect(languageHref(browser, 'es')).toBe('/#proyectos')
+      expect(languageHref(browser, 'en')).toBe('/en#proyectos')
+      report('experiencia', false)
+      report('proyectos', true)
+      expect(languageHref(browser, 'es')).toBe('/#proyectos')
+      expect(languageHref(browser, 'en')).toBe('/en#proyectos')
+      report('proyectos', false)
+      report('contacto', true)
+      expect(languageHref(browser, 'es')).toBe('/#contacto')
+      expect(languageHref(browser, 'en')).toBe('/en#contacto')
+      expect(browser.location.hash).toBe('#proyectos')
+      expect(browser.history.length).toBe(historyLength)
+
+      report('contacto', false)
+      report('inicio', true)
+      expect(languageHref(browser, 'es')).toBe('/')
+      expect(languageHref(browser, 'en')).toBe('/en')
+    })
+
+    test(`reveals a newly current link horizontally and preserves manual scroll and keyboard focus at ${path}`, () => {
+      const { browser, run, current, report } = openTrackedPage(path, locale)
+      const document = browser.document
+      const nav =
+        document.querySelector<HappyHTMLElement>('[data-section-nav]')!
+      const firstLink = nav.querySelector('a')!
+      const secondLink = nav.querySelector<HappyHTMLElement>('a:nth-child(2)')!
+      const lastLink = nav.querySelector('a:last-child')!
+      const main = document.querySelector('main')!
+      const microtasks: Array<() => void> = []
+      browser.queueMicrotask = (callback) => {
+        microtasks.push(() => callback())
+      }
+      const settleFocus = () => {
+        for (const callback of microtasks.splice(0)) callback()
+      }
+      browser.innerWidth = 390
+      browser.innerHeight = 844
+      let scrollbarWidth = 0
+      const width = () => browser.innerWidth - 32 - scrollbarWidth
+      // The last link ends at x477 and the opaque part of the nav at x326.
+      // The browser fixture supplies geometry because happy-dom does not lay out.
+      nav.style.paddingRight = '48px'
+      Object.defineProperties(nav, {
+        clientWidth: { get: width },
+        scrollWidth: { value: 509 },
+      })
+      nav.getBoundingClientRect = () => new browser.DOMRect(16, 0, width(), 44)
+      firstLink.getBoundingClientRect = () =>
+        new browser.DOMRect(16 - nav.scrollLeft, 0, 78, 44)
+      secondLink.getBoundingClientRect = () =>
+        new browser.DOMRect(190 - nav.scrollLeft, 0, 100, 44)
+      lastLink.getBoundingClientRect = () =>
+        new browser.DOMRect(395 - nav.scrollLeft, 0, 82, 44)
+      const unexpectedScroll = () => {
+        throw new Error('section tracking must only set the nav scrollLeft')
+      }
+      browser.scrollTo = unexpectedScroll
+      nav.scrollTo = unexpectedScroll
+      lastLink.scrollIntoView = unexpectedScroll
+      const matchMedia = browser.matchMedia.bind(browser)
+      browser.matchMedia = (query) => {
+        const result = matchMedia(query)
+        if (locale === 'en' && query === '(prefers-reduced-motion: reduce)')
+          Object.defineProperty(result, 'matches', { value: true })
+        return result
+      }
+      run()
+
+      report('contacto', true)
+      expect(current()).toEqual(['contacto'])
+      expect(nav.scrollLeft).toBe(151)
+      expect(document.activeElement).toBe(document.body)
+
+      nav.scrollLeft = 90
+      report('contacto', true)
+      expect(nav.scrollLeft).toBe(90)
+      scrollbarWidth = 17
+      browser.innerHeight = 700
+      browser.dispatchEvent(new browser.Event('resize'))
+      expect(nav.scrollLeft).toBe(90)
+      browser.innerWidth = 410
+      browser.dispatchEvent(new browser.Event('resize'))
+      expect(nav.scrollLeft).toBe(148)
+
+      report('proyectos', true)
+      expect(nav.scrollLeft).toBe(0)
+      firstLink.focus()
+      report('proyectos', false)
+      expect(current()).toEqual(['contacto'])
+      expect(nav.scrollLeft).toBe(0)
+      expect(document.activeElement).toBe(firstLink)
+
+      browser.innerWidth = 390
+      browser.dispatchEvent(new browser.Event('resize'))
+      expect(nav.scrollLeft).toBe(0)
+      secondLink.focus()
+      expect(document.activeElement).toBe(secondLink)
+      expect(microtasks).toHaveLength(0)
+      expect(nav.scrollLeft).toBe(0)
+      main.focus()
+      settleFocus()
+      expect(document.activeElement).toBe(main)
+      expect(nav.scrollLeft).toBe(168)
+
+      // Moving focus out of sight of the same active section defers its reveal.
+      firstLink.focus()
+      expect(nav.scrollLeft).toBe(0)
+      expect(current()).toEqual(['contacto'])
+      main.focus()
+      settleFocus()
+      expect(nav.scrollLeft).toBe(168)
+
+      // Leaving again preserves a manual position once the adjustment is done.
+      secondLink.focus()
+      nav.scrollLeft = 60
+      main.focus()
+      settleFocus()
+      expect(nav.scrollLeft).toBe(60)
+
+      // If the hero clears the current link, any pending reveal is discarded.
+      secondLink.focus()
+      report('proyectos', true)
+      expect(current()).toEqual(['proyectos'])
+      report('inicio', true)
+      expect(current()).toEqual([])
+      main.focus()
+      settleFocus()
+      expect(nav.scrollLeft).toBe(60)
     })
   }
 
@@ -1977,8 +3074,8 @@ describe('compiled content security policy', () => {
     ) as Record<string, string[]>
   }
 
-  test('covers all 23 emitted pages, the 404 included', () => {
-    expect(pages).toHaveLength(23)
+  test('covers all 27 emitted pages, the 404 included', () => {
+    expect(pages).toHaveLength(27)
     expect(pages).toContain('404.html')
     expect(
       globSync('**/*.html', { cwd: new URL('dist/', root) }).sort(),
@@ -2251,15 +3348,73 @@ describe('compiled case-study, legal and 404 pages', () => {
     })
   }
 
-  test('keeps the 404 content and gives its link a 44px target', () => {
-    const { browser } = openBuiltPage('/404.html', 'en')
-    expect(normalize(browser.document.querySelector('h1')?.textContent)).toBe(
-      'Page not found',
+  test('ships a bilingual 404 with matching 48px exits and no JavaScript required', () => {
+    const browser = new Window({
+      url: 'https://sgmr.dev/missing',
+      settings: {
+        disableJavaScriptEvaluation: true,
+        disableJavaScriptFileLoading: true,
+        disableCSSFileLoading: true,
+      },
+    })
+    windows.push(browser)
+    browser.document.write(artifact('/404'))
+    const document = browser.document
+    const main = document.querySelector('main')!
+    const headings = document.querySelectorAll('h1')
+    expect(headings).toHaveLength(1)
+    expect(normalize(headings[0]?.textContent)).toBe(
+      'Página no encontrada Page not found',
     )
-    const link = browser.document.querySelector('main a[href="/"]')!
-    expect(normalize(link.textContent)).toBe('Go back home')
-    expect(link.className).toMatch(/\bmin-h-(?:11|12|13)\b/)
-    expect(browser.document.querySelectorAll('h1')).toHaveLength(1)
+    const messages = Array.from(headings[0]!.querySelectorAll('[lang]'))
+    expect(
+      messages.map((message) => [
+        message.getAttribute('lang'),
+        normalize(message.textContent),
+      ]),
+    ).toEqual([
+      ['es', 'Página no encontrada'],
+      ['en', 'Page not found'],
+    ])
+    const links = Array.from(main.querySelectorAll('a'))
+    expect(
+      links.map((link) => [
+        link.getAttribute('lang'),
+        link.getAttribute('href'),
+        normalize(link.textContent),
+      ]),
+    ).toEqual([
+      ['es', '/', 'Inicio en español'],
+      ['en', '/en', 'Home in English'],
+    ])
+    for (const link of links)
+      expect(link.classList.contains('min-h-12')).toBe(true)
+    expect(main.querySelector('img')?.getAttribute('alt')).toBe('')
+    for (const text of [...messages, ...links])
+      expect(text.closest('[hidden], [inert], [aria-hidden="true"]')).toBeNull()
+    expect(main.querySelector('[data-lang-content]')).toBeNull()
+    expect(
+      document.querySelector('meta[name="robots"]')?.getAttribute('content'),
+    ).toBe('noindex, follow')
+    expect(
+      document.querySelector(
+        'link[rel="canonical"], link[rel="alternate"], script[type="application/ld+json"]',
+      ),
+    ).toBeNull()
+  })
+
+  test('uses the localized AceZone terms dates with lowercase enero', () => {
+    for (const [path, locale, date] of [
+      ['/acezone/tos', 'es', 'Última actualización: 14 de enero de 2026'],
+      ['/en/acezone/tos', 'en', 'Last updated: January 14, 2026'],
+    ] as const) {
+      const { browser } = openBuiltPage(path, locale)
+      expect(
+        normalize(
+          browser.document.querySelector('.prose-tos .date')?.textContent,
+        ),
+      ).toBe(date)
+    }
   })
 
   test('uses the display face for the legal headings and keeps one H1', () => {

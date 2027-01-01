@@ -274,9 +274,9 @@ interface BrowserProcess {
 }
 
 /** Signals interrupted by the user or the system that must also stop the detached browser. */
-const FORWARDED_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const
+export const FORWARDED_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const
 
-const defaultKillProcessGroup: KillProcessGroup = (pid, signal) => {
+export const defaultKillProcessGroup: KillProcessGroup = (pid, signal) => {
   // The browser is spawned detached, so it leads a group whose id is its pid.
   // Windows has no process groups: signal the process itself.
   process.kill(process.platform === 'win32' ? pid : -pid, signal)
@@ -301,12 +301,12 @@ function groupExists(groupId: number): boolean {
  * an unrelated process, so a late SIGKILL must first confirm the group exists.
  * Windows has no process groups to probe, so it always signals.
  */
-function groupStillExists(groupId: number): boolean {
+export function groupStillExists(groupId: number): boolean {
   return process.platform === 'win32' || groupExists(groupId)
 }
 
 /** Signals the browser's whole process group, tolerating a group that is already gone. */
-function signalGroup(
+export function signalGroup(
   chrome: BrowserProcess,
   signal: NodeJS.Signals,
   killProcessGroup: KillProcessGroup,
@@ -326,7 +326,7 @@ function signalGroup(
  * If the group cannot be signalled, the main process is killed directly and
  * the error is rethrown so the caller can report it.
  */
-async function terminateGroup(
+export async function terminateGroup(
   chrome: BrowserProcess,
   killGraceMs: number,
   killProcessGroup: KillProcessGroup,

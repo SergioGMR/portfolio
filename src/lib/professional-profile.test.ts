@@ -69,7 +69,7 @@ describe('professional profile', () => {
     expect(new Set(ids).size).toBe(ids.length)
     expect(new Set(projectIds).size).toBe(projectIds.length)
     expect(PROFESSIONAL_PROFILE.experiences).toHaveLength(3)
-    expect(PROFESSIONAL_PROFILE.projects).toHaveLength(8)
+    expect(PROFESSIONAL_PROFILE.projects).toHaveLength(10)
 
     for (const experience of PROFESSIONAL_PROFILE.experiences) {
       expect(experience.title.es).toBeTruthy()
@@ -89,6 +89,8 @@ describe('professional profile', () => {
       PROFESSIONAL_PROFILE.experiences as readonly Experience[]
 
     expect(projects.map(({ id }) => id)).toEqual([
+      'rick-y-mau',
+      'calima',
       'jauntjar',
       'todo-lux',
       'basuraleza',
@@ -103,6 +105,7 @@ describe('professional profile', () => {
       expect(project.kind).toBe('case-study')
       expect('category' in project).toBe(false)
       for (const field of [
+        'definition',
         'summary',
         'titleFocus',
         'problem',
@@ -126,6 +129,18 @@ describe('professional profile', () => {
     }
 
     expect(projects[0]).toMatchObject({
+      id: 'rick-y-mau',
+      title: { es: 'Rick y Mau', en: 'Rick y Mau' },
+      evidenceUrl: 'https://rickymau.com/',
+      experienceIds: [],
+    })
+    expect(projects[1]).toMatchObject({
+      id: 'calima',
+      title: { es: 'Calima', en: 'Calima' },
+      evidenceUrl: 'https://calima.sgmr.dev/',
+      experienceIds: [],
+    })
+    expect(projects[2]).toMatchObject({
       id: 'jauntjar',
       title: { es: 'JauntJar', en: 'JauntJar' },
       evidenceUrl: 'https://trips.sgmr.es/',
@@ -146,13 +161,13 @@ describe('professional profile', () => {
     const byId = (id: string) =>
       PROFESSIONAL_PROFILE.projects.find((project) => project.id === id)!
     expect(PROFESSIONAL_PROFILE.projects.map(({ kind }) => kind)).toEqual(
-      Array(8).fill('case-study'),
+      Array(10).fill('case-study'),
     )
 
     expect(byId('wattly')).toMatchObject({
       summary: {
-        es: 'Compara los precios horarios de la electricidad en España y encuentra las horas más económicas para usar tus electrodomésticos.',
-        en: 'Compare hourly electricity prices in Spain and find the most economical times to use your appliances.',
+        es: 'Compara los precios de cada hora en España y encuentra las más baratas para usar tus electrodomésticos.',
+        en: 'Compare the price of every hour in Spain and find the cheapest ones to run your appliances.',
       },
       titleFocus: {
         es: 'Aplicación web con Astro',
@@ -183,8 +198,8 @@ describe('professional profile', () => {
     })
     expect(byId('duellum')).toMatchObject({
       summary: {
-        es: 'Compara opciones por parejas, gestiona pases automáticos y guarda los resultados localmente en tu dispositivo.',
-        en: 'Compare options pair by pair, manage automatic byes, and save results locally on your device.',
+        es: 'Compáralas por parejas, con pases automáticos, y guarda los resultados en tu dispositivo.',
+        en: 'Compare them pair by pair, with automatic byes, and save the results on your device.',
       },
       titleFocus: {
         es: 'Aplicación web con React',
@@ -197,8 +212,8 @@ describe('professional profile', () => {
     })
     expect(byId('uploadimg')).toMatchObject({
       summary: {
-        es: 'Selecciona o pega una imagen, revisa la vista previa y súbela para compartir un enlace temporal de 24 horas.',
-        en: 'Select or paste an image, review the preview, and upload it to share a temporary 24-hour link.',
+        es: 'Pega o elige una imagen, revisa la vista previa y comparte un enlace temporal de 24 horas.',
+        en: 'Paste or choose an image, review the preview, and share a temporary 24-hour link.',
       },
       titleFocus: {
         es: 'Servicio web con Astro',
@@ -211,8 +226,8 @@ describe('professional profile', () => {
     })
     expect(byId('uploadimg-desktop')).toMatchObject({
       summary: {
-        es: 'Desde la barra de menús de macOS (Apple Silicon), pega una imagen, revisa la vista previa y compártela con un enlace temporal de 24 horas.',
-        en: 'From the macOS menu bar (Apple Silicon), paste an image, review the preview, and share it with a temporary 24-hour link.',
+        es: 'Pega una imagen, revísala y compártela con un enlace temporal de 24 horas. Para Apple Silicon.',
+        en: 'Paste an image, review the preview, and share it with a 24-hour link. For Apple Silicon.',
       },
       titleFocus: {
         es: 'App para macOS',
@@ -224,7 +239,7 @@ describe('professional profile', () => {
       evidenceUrl: 'https://github.com/SergioGMR/uploadimg-desktop/releases',
     })
 
-    for (const id of ['jauntjar', 'todo-lux', 'basuraleza']) {
+    for (const id of ['rick-y-mau', 'jauntjar', 'todo-lux', 'basuraleza']) {
       expect(byId(id).titleFocus.es).toBe('Desarrollo con Laravel')
       expect(byId(id).titleFocus.en).toBe('Laravel development')
     }
@@ -232,6 +247,8 @@ describe('professional profile', () => {
 
   test('translates each new case study without copying the Spanish text', () => {
     for (const id of [
+      'rick-y-mau',
+      'calima',
       'wattly',
       'tvradar',
       'duellum',
@@ -256,6 +273,137 @@ describe('professional profile', () => {
         for (const language of ['es', 'en'] as const)
           expect(project[field][language]).not.toMatch(/^\s*[-*]\s|\]\(/m)
     }
+  })
+
+  test('states what each project is with the approved definition and summary', () => {
+    expect(
+      Object.fromEntries(
+        PROFESSIONAL_PROFILE.projects.map(({ id, definition, summary }) => [
+          id,
+          { definition, summary },
+        ]),
+      ),
+    ).toEqual({
+      'rick-y-mau': {
+        definition: {
+          es: 'el sistema de pedidos de una hamburguesería de Arucas',
+          en: 'the ordering system of a burger restaurant in Arucas',
+        },
+        summary: {
+          es: 'Conecté la web, la cocina y el mostrador para seguir cada pedido hasta la recogida.',
+          en: 'I connected online orders to the kitchen and counter, from payment to pickup.',
+        },
+      },
+      calima: {
+        definition: {
+          es: 'un juego gratis de lógica y misterio para el navegador',
+          en: 'a free logic and mystery game for the browser, in Spanish',
+        },
+        summary: {
+          es: 'Ocho casos, uno por isla canaria, que se resuelven razonando, sin adivinar.',
+          en: 'Eight cases, one for each Canary Island, solved by reasoning and never by guessing.',
+        },
+      },
+      jauntjar: {
+        definition: {
+          es: 'una aplicación privada de viajes',
+          en: 'a private travel app',
+        },
+        summary: {
+          es: 'Planifica destinos y valora experiencias. Creada con Laravel junto a mi mujer, ingeniera de datos.',
+          en: 'Plan destinations and rate experiences. Built with Laravel together with my wife, a data engineer.',
+        },
+      },
+      'todo-lux': {
+        definition: {
+          es: 'un buscador profesional de iluminación',
+          en: 'a professional search engine for lighting products',
+        },
+        summary: {
+          es: 'Desarrollo con Laravel del BackOffice, la importación BMCAT, los backups, el frontend y las colas.',
+          en: 'Laravel development of the BackOffice, BMCAT import, backups, frontend, and queues.',
+        },
+      },
+      basuraleza: {
+        definition: {
+          es: 'la aplicación del Proyecto LIBERA para caracterizar residuos',
+          en: 'the LIBERA project’s app for characterizing litter',
+        },
+        summary: {
+          es: 'Backend, web y móvil desarrollados con Laravel, Livewire y Quasar Framework.',
+          en: 'Backend, web, and mobile applications built with Laravel, Livewire, and Quasar Framework.',
+        },
+      },
+      wattly: {
+        definition: {
+          es: 'una web del precio de la luz',
+          en: 'a website for electricity prices',
+        },
+        summary: {
+          es: 'Compara los precios de cada hora en España y encuentra las más baratas para usar tus electrodomésticos.',
+          en: 'Compare the price of every hour in Spain and find the cheapest ones to run your appliances.',
+        },
+      },
+      tvradar: {
+        definition: {
+          es: 'una aplicación web de seguimiento de series',
+          en: 'a web application for tracking TV series',
+        },
+        summary: {
+          es: 'Organiza tus series, estrenos, pendientes y sesiones familiares en un solo lugar.',
+          en: 'Organize your series, premieres, watchlist, and family viewing in one place.',
+        },
+      },
+      duellum: {
+        definition: {
+          es: 'una aplicación web para decidir entre varias opciones',
+          en: 'a web application for choosing among several options',
+        },
+        summary: {
+          es: 'Compáralas por parejas, con pases automáticos, y guarda los resultados en tu dispositivo.',
+          en: 'Compare them pair by pair, with automatic byes, and save the results on your device.',
+        },
+      },
+      uploadimg: {
+        definition: {
+          es: 'un servicio web para compartir imágenes',
+          en: 'a web service for sharing images',
+        },
+        summary: {
+          es: 'Pega o elige una imagen, revisa la vista previa y comparte un enlace temporal de 24 horas.',
+          en: 'Paste or choose an image, review the preview, and share a temporary 24-hour link.',
+        },
+      },
+      'uploadimg-desktop': {
+        definition: {
+          es: 'una app para la barra de menús de macOS',
+          en: 'an app for the macOS menu bar',
+        },
+        summary: {
+          es: 'Pega una imagen, revísala y compártela con un enlace temporal de 24 horas. Para Apple Silicon.',
+          en: 'Paste an image, review the preview, and share it with a 24-hour link. For Apple Silicon.',
+        },
+      },
+    })
+  })
+
+  test('writes each definition as a lowercase noun phrase with its article', () => {
+    for (const { id, definition } of PROFESSIONAL_PROFILE.projects) {
+      expect(definition.es, id).toMatch(/^(un|una|el|la) .*[^.]$/)
+      expect(definition.en, id).toMatch(/^(a|an|the) .*[^.]$/)
+    }
+  })
+
+  test('records game facts for Calima only, which is only in Spanish', () => {
+    const projects = PROFESSIONAL_PROFILE.projects as readonly Project[]
+    expect(
+      projects.filter(({ game }) => game).map(({ id, game }) => [id, game]),
+    ).toEqual([
+      [
+        'calima',
+        { platform: 'Web browser', playMode: 'SinglePlayer', language: 'es' },
+      ],
+    ])
   })
 
   test('includes canonical education, language evidence, and stable CV URLs', () => {
@@ -316,6 +464,41 @@ describe('professional profile', () => {
         .find(({ id }) => id === 'web-and-mobile')
         ?.technologies.includes('Astro 7'),
     ).toBe(true)
+  })
+
+  test('illustrates each capability with a documented example', () => {
+    expect(
+      PROFESSIONAL_PROFILE.capabilities.map(({ id, summary }) => [id, summary]),
+    ).toEqual([
+      [
+        'backend-and-apis',
+        {
+          es: 'Desarrollé la versión 3 de la API de Tecandu con Sanctum.',
+          en: 'I built version 3 of Tecandu’s API with Sanctum.',
+        },
+      ],
+      [
+        'web-and-mobile',
+        {
+          es: 'En Basuraleza desarrollé la web con Livewire y la app móvil con Quasar.',
+          en: 'For Basuraleza, I built the web app with Livewire and the mobile app with Quasar.',
+        },
+      ],
+      [
+        'technical-coordination',
+        {
+          es: 'Coordiné el trabajo entre los equipos de desarrollo y DevOps de Tecandu.',
+          en: 'I coordinated work between Tecandu’s development and DevOps teams.',
+        },
+      ],
+      [
+        'delivery-and-testing',
+        {
+          es: 'En Tecandu escribí las pruebas que faltaban y configuré la integración y entrega continuas.',
+          en: 'I added missing tests and set up CI/CD at Tecandu.',
+        },
+      ],
+    ])
   })
 
   test('does not include unsupported or stale professional claims', () => {
@@ -379,5 +562,15 @@ describe('professional profile', () => {
       'Its own REST price API',
     ])
       expect(en).not.toContain(phrase)
+  })
+
+  test('dates every project page with a real past date', () => {
+    for (const { id, updatedAt } of PROFESSIONAL_PROFILE.projects) {
+      expect(updatedAt, id).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      const time = Date.parse(`${updatedAt}T00:00:00Z`)
+      expect(Number.isNaN(time), id).toBe(false)
+      expect(new Date(time).toISOString().slice(0, 10), id).toBe(updatedAt)
+      expect(time, id).toBeLessThanOrEqual(Date.now())
+    }
   })
 })

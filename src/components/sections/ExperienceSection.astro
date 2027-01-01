@@ -7,6 +7,7 @@ import {
   type ExperienceStatus,
   type Locale,
 } from '@/lib/professional-profile'
+import { ONGOING_LABEL, monthYear } from '@/lib/experience-dates'
 
 const experiences = sortExperiencesByStartDate(PROFESSIONAL_PROFILE.experiences)
 
@@ -20,16 +21,6 @@ const employmentLabels = {
   en: { freelance: 'Freelance' },
 } as const
 
-const formatDate = (date: string, locale: Locale) =>
-  new Intl.DateTimeFormat(locale === 'es' ? 'es-ES' : 'en-GB', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(`${date}T00:00:00Z`))
-
-const dateRange = (experience: (typeof experiences)[number], locale: Locale) =>
-  `${formatDate(experience.startDate, locale)} — ${experience.endDate ? formatDate(experience.endDate, locale) : locale === 'es' ? 'Actualidad' : 'Current'}`
 const locale = getLanguage(Astro.url.pathname)
 ---
 
@@ -59,85 +50,97 @@ const locale = getLanguage(Astro.url.pathname)
   </div>
 
   <ol role="list" class="border-foreground min-w-0 border-y">
-    {experiences.map((experience, index) => (
-      <li
-        data-animate="reveal-up"
-        data-animate-delay={`${index * 70}ms`}
-        class="border-border not-first:border-t"
-      >
-        <article
-          id={`experiencia-${experience.id}`}
-          data-experience-row
-          class="grid min-w-0 gap-x-8 gap-y-4 py-5 sm:py-7 lg:grid-cols-[11rem_minmax(0,1fr)_minmax(0,1.6fr)]"
-        >
-          <div class="text-muted-foreground font-mono text-xs">
-            <p data-experience-period>
-              <span data-lang-content={locale}>
-                {dateRange(experience, locale)}
-              </span>
-            </p>
-            <p class="mt-1">
-              <span data-lang-content={locale}>
-                {statusLabels[locale][experience.status]} ·{' '}
-                {employmentLabels[locale][experience.employmentType]}
-              </span>
-            </p>
-          </div>
-
-          <div class="min-w-0">
-            <h3 class="font-display text-foreground text-2xl leading-[1.1] font-semibold tracking-[-0.03em] sm:text-[1.75rem]">
-              <span data-lang-content={locale}>{experience.title[locale]}</span>
-            </h3>
-            <p
-              data-experience-company
-              class="text-muted-foreground mt-2 text-base"
-            >
-              {experience.evidenceUrl ? (
-                <a
-                  href={experience.evidenceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="text-primary inline-flex min-h-11 items-center underline underline-offset-4 hover:no-underline"
-                >
-                  <span data-lang-content={locale}>
-                    {experience.company[locale]} · {experience.location[locale]}{' '}
-                    <span aria-hidden="true">↗</span>
-                  </span>
-                </a>
-              ) : (
+    {experiences.map((experience) => {
+      const start = monthYear(experience.startDate, locale)
+      const end = experience.endDate
+        ? monthYear(experience.endDate, locale)
+        : null
+      return (
+        <li data-animate="reveal-up" class="border-border not-first:border-t">
+          <article
+            id={`experiencia-${experience.id}`}
+            data-experience-row
+            class="grid min-w-0 gap-x-8 gap-y-4 py-5 sm:py-7 lg:grid-cols-[11rem_minmax(0,1fr)_minmax(0,1.6fr)]"
+          >
+            <div class="text-muted-foreground font-mono text-xs">
+              <p data-experience-period class="whitespace-nowrap">
                 <span data-lang-content={locale}>
-                  {experience.company[locale]} · {experience.location[locale]}
+                  <time datetime={start.datetime}>{start.label}</time> —{' '}
+                  {end ? (
+                    <time datetime={end.datetime}>{end.label}</time>
+                  ) : (
+                    ONGOING_LABEL[locale]
+                  )}
                 </span>
-              )}
-            </p>
-          </div>
+              </p>
+              <p class="mt-1">
+                <span data-lang-content={locale}>
+                  {(experience.status !== 'current' || end) && (
+                    <>{statusLabels[locale][experience.status]} · </>
+                  )}
+                  {employmentLabels[locale][experience.employmentType]}
+                </span>
+              </p>
+            </div>
 
-          <div class="min-w-0">
-            <ul class="text-foreground/85 list-disc space-y-1.5 pl-4 text-[0.9375rem] leading-[1.45] sm:text-base sm:leading-normal">
-              {experience.responsibilities[locale].slice(0, 3).map((item) => (
-                <li data-lang-content={locale}>{item}</li>
-              ))}
-            </ul>
-            <p
-              data-experience-outcome
-              class="border-border mt-4 border-t pt-3 text-[0.9375rem] leading-[1.45]"
-            >
-              <strong class="text-success font-semibold">
-                <LangText es="Resultado:" en="Outcome:" />
-              </strong>{' '}
-              <span data-lang-content={locale}>
-                {experience.outcomes[locale][0]}
-              </span>
-            </p>
-            <p
-              data-experience-tech
-              class="text-muted-foreground mt-3 font-mono text-xs sm:text-[0.8125rem]"
-            >
-              {experience.technologies.join(' · ')}
-            </p>
-          </div>
-        </article>
-      </li>
-    ))}
+            <div class="min-w-0">
+              <h3 class="font-display text-foreground text-2xl leading-[1.1] font-semibold tracking-[-0.03em] sm:text-[1.75rem]">
+                <span data-lang-content={locale}>
+                  {experience.title[locale]}
+                </span>
+              </h3>
+              <p
+                data-experience-company
+                class="text-muted-foreground mt-2 text-base"
+              >
+                {experience.evidenceUrl ? (
+                  <a
+                    href={experience.evidenceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="text-primary inline-flex min-h-11 items-center underline underline-offset-4 hover:no-underline"
+                  >
+                    <span data-lang-content={locale}>
+                      {experience.company[locale]} ·{' '}
+                      {experience.location[locale]}{' '}
+                      <span aria-hidden="true">↗</span>
+                    </span>
+                  </a>
+                ) : (
+                  <span data-lang-content={locale}>
+                    {experience.company[locale]} · {experience.location[locale]}
+                  </span>
+                )}
+              </p>
+            </div>
+
+            <div class="min-w-0">
+              <ul class="text-foreground/85 list-disc space-y-1.5 pl-4 text-[0.9375rem] leading-[1.45] sm:text-base sm:leading-normal">
+                {experience.responsibilities[locale].slice(0, 3).map((item) => (
+                  <li data-lang-content={locale}>{item}</li>
+                ))}
+              </ul>
+              <p
+                data-experience-outcome
+                class="border-border mt-4 border-t pt-3 text-[0.9375rem] leading-[1.45]"
+              >
+                <strong class="text-success font-semibold">
+                  <LangText es="Resultado:" en="Outcome:" />
+                </strong>{' '}
+                <span data-lang-content={locale}>
+                  {experience.outcomes[locale][0]}
+                </span>
+              </p>
+              <p
+                data-experience-tech
+                class="text-muted-foreground mt-3 font-mono text-xs sm:text-[0.8125rem]"
+              >
+                {experience.technologies.join(' · ')}
+              </p>
+            </div>
+          </article>
+        </li>
+      )
+    })}
   </ol>
 </section>
