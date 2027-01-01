@@ -82,6 +82,13 @@ describe('person entity', () => {
     for (const language of languages) {
       expect(createPerson(language).knowsAbout).toEqual(expected)
     }
+    for (const technology of [
+      'Tech leadership',
+      'Development coordination',
+      'DevOps coordination',
+    ]) {
+      expect(expected).toContain(technology)
+    }
     expect(expected[0]).toBe('Laravel')
     expect(new Set(expected).size).toBe(expected.length)
   })
@@ -112,6 +119,9 @@ describe('page schema dates and site', () => {
     for (const language of languages) {
       expect(PAGE_METADATA.home[language].schema.dateModified).toBe(
         PAGE_LAST_MODIFIED[language === 'es' ? '/' : '/en'],
+      )
+      expect(PAGE_METADATA.home[language].schema.dateModified).toBe(
+        '2027-01-01',
       )
       for (const [app, path] of [
         ['acezone', '/acezone/tos'],

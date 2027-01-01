@@ -15,6 +15,7 @@ import { getAlternatePaths } from './site'
 
 export interface ProfileFaqLink {
   label: string
+  accessibleLabel?: string
   href: string
   /** Opens a different site, so the link follows the site's external-link attributes. */
   external: boolean
@@ -177,7 +178,8 @@ export function createProfileFaq(language: Language): ProfileFaqItem[] {
       question: projects!,
       answer: answers.projects,
       links: caseStudies.map((project) => ({
-        label:
+        label: project.title[language],
+        accessibleLabel:
           language === 'es'
             ? `Leer el caso de estudio de ${project.title.es}`
             : `Read the ${project.title.en} case study`,

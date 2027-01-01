@@ -466,6 +466,41 @@ describe('professional profile', () => {
     ).toBe(true)
   })
 
+  test('illustrates each capability with a documented example', () => {
+    expect(
+      PROFESSIONAL_PROFILE.capabilities.map(({ id, summary }) => [id, summary]),
+    ).toEqual([
+      [
+        'backend-and-apis',
+        {
+          es: 'Desarrollé la versión 3 de la API de Tecandu con Sanctum.',
+          en: 'I built version 3 of Tecandu’s API with Sanctum.',
+        },
+      ],
+      [
+        'web-and-mobile',
+        {
+          es: 'En Basuraleza desarrollé la web con Livewire y la app móvil con Quasar.',
+          en: 'For Basuraleza, I built the web app with Livewire and the mobile app with Quasar.',
+        },
+      ],
+      [
+        'technical-coordination',
+        {
+          es: 'Coordiné el trabajo entre los equipos de desarrollo y DevOps de Tecandu.',
+          en: 'I coordinated work between Tecandu’s development and DevOps teams.',
+        },
+      ],
+      [
+        'delivery-and-testing',
+        {
+          es: 'En Tecandu escribí las pruebas que faltaban y configuré la integración y entrega continuas.',
+          en: 'I added missing tests and set up CI/CD at Tecandu.',
+        },
+      ],
+    ])
+  })
+
   test('does not include unsupported or stale professional claims', () => {
     const serialized = JSON.stringify(PROFESSIONAL_PROFILE)
 

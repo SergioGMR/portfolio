@@ -155,7 +155,7 @@ describe('createProfileFaq', () => {
         }
       })
 
-      test('names every project and links case studies to indexable pages', () => {
+      test('links the full project titles with descriptive accessible names', () => {
         const item = faq[2]!
         for (const project of PROFESSIONAL_PROFILE.projects) {
           expect(item.answer).toContain(project.title[language])
@@ -172,7 +172,13 @@ describe('createProfileFaq', () => {
           expect(link.external).toBe(false)
         }
         for (const [index, project] of caseStudies.entries()) {
-          expect(item.links[index]!.label).toContain(project.title[language])
+          const title = project.title[language]
+          expect(item.links[index]!.label).toBe(title)
+          expect(item.links[index]!.accessibleLabel).toBe(
+            language === 'es'
+              ? `Leer el caso de estudio de ${title}`
+              : `Read the ${title} case study`,
+          )
         }
         expect(caseStudies).toHaveLength(10)
         expect(item.links).toHaveLength(10)

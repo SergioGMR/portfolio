@@ -75,7 +75,9 @@ const locale = getLanguage(Astro.url.pathname)
               </p>
               <p class="mt-1">
                 <span data-lang-content={locale}>
-                  {statusLabels[locale][experience.status]} ·{' '}
+                  {(experience.status !== 'current' || end) && (
+                    <>{statusLabels[locale][experience.status]} · </>
+                  )}
                   {employmentLabels[locale][experience.employmentType]}
                 </span>
               </p>

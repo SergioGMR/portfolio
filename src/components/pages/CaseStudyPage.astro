@@ -108,14 +108,9 @@ const sections = [
       <span aria-current="page">{project.title[locale]}</span>
     </nav>
 
-    <div class="mt-2 sm:mt-6">
-      <p class="text-primary font-mono text-xs font-medium tracking-wider uppercase">
-        <LangText es="Caso de estudio" en="Case study" />
-      </p>
-      <h1 class="font-display [font-variation-settings:'opsz'_96] text-foreground mt-4 max-w-[75rem] text-[clamp(2.5rem,6.4vw,5.5rem)] leading-[0.98] font-bold tracking-[-0.045em] text-balance">
-        {project.title[locale]}
-      </h1>
-    </div>
+    <h1 class="font-display [font-variation-settings:'opsz'_96] text-foreground mt-2 max-w-[75rem] text-[clamp(2.5rem,6.4vw,5.5rem)] leading-[0.98] font-bold tracking-[-0.045em] text-balance sm:mt-6">
+      {project.title[locale]}
+    </h1>
 
     <div class="mt-8 grid min-w-0 gap-x-8 gap-y-4 sm:mt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       {/* From lg the column is as tall as the image: the author block sits on its bottom edge. */}

@@ -879,8 +879,8 @@ export const PROFESSIONAL_PROFILE: ProfessionalProfile = {
       id: 'backend-and-apis',
       label: { es: 'Backend y APIs', en: 'Backend and APIs' },
       summary: {
-        es: 'Desarrollo de backend y APIs con Laravel, Livewire, FilamentPHP y Laravel Sanctum.',
-        en: 'Backend and API development with Laravel, Livewire, FilamentPHP, and Laravel Sanctum.',
+        es: 'Desarrollé la versión 3 de la API de Tecandu con Sanctum.',
+        en: 'I built version 3 of Tecandu’s API with Sanctum.',
       },
       technologies: ['Laravel', 'Livewire', 'FilamentPHP', 'Laravel Sanctum'],
       evidenceIds: ['current-project', 'tecandu', 'freelance-2020'],
@@ -892,8 +892,8 @@ export const PROFESSIONAL_PROFILE: ProfessionalProfile = {
         en: 'Web and mobile applications',
       },
       summary: {
-        es: 'Entrega de frontend, aplicaciones web y aplicaciones móviles con Astro, Livewire y Quasar Framework.',
-        en: 'Delivery of frontend, web applications, and mobile applications with Astro, Livewire, and Quasar Framework.',
+        es: 'En Basuraleza desarrollé la web con Livewire y la app móvil con Quasar.',
+        en: 'For Basuraleza, I built the web app with Livewire and the mobile app with Quasar.',
       },
       technologies: ['Astro 7', 'Livewire', 'Quasar Framework'],
       evidenceIds: ['current-project', 'freelance-2020'],
@@ -902,8 +902,8 @@ export const PROFESSIONAL_PROFILE: ProfessionalProfile = {
       id: 'technical-coordination',
       label: { es: 'Coordinación técnica', en: 'Technical coordination' },
       summary: {
-        es: 'Coordinación de equipos de desarrollo y DevOps y traducción de necesidades en trabajo entregable.',
-        en: 'Coordination of development and DevOps teams and translation of needs into deliverable work.',
+        es: 'Coordiné el trabajo entre los equipos de desarrollo y DevOps de Tecandu.',
+        en: 'I coordinated work between Tecandu’s development and DevOps teams.',
       },
       technologies: [
         'Tech leadership',
@@ -916,8 +916,8 @@ export const PROFESSIONAL_PROFILE: ProfessionalProfile = {
       id: 'delivery-and-testing',
       label: { es: 'Entrega y pruebas', en: 'Delivery and testing' },
       summary: {
-        es: 'Planificación e implementación de pruebas y desarrollo de CI/CD con GitHub Actions y Plesk.',
-        en: 'Planning and implementation of tests and CI/CD development with GitHub Actions and Plesk.',
+        es: 'En Tecandu escribí las pruebas que faltaban y configuré la integración y entrega continuas.',
+        en: 'I added missing tests and set up CI/CD at Tecandu.',
       },
       technologies: ['Testing', 'CI/CD', 'GitHub Actions', 'Plesk'],
       evidenceIds: ['tecandu'],

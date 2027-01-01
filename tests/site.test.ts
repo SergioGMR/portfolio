@@ -124,8 +124,13 @@ describe('production site discovery', () => {
     const { PROFESSIONAL_PROFILE } =
       await import('../src/lib/professional-profile')
 
-    expect(latestHomeDate([])).toBe('2026-12-31')
-    expect(latestHomeDate([{ updatedAt: '2026-12-24' }])).toBe('2026-12-31')
+    expect(latestHomeDate([])).toBe('2027-01-01')
+    expect(
+      latestHomeDate([
+        { updatedAt: '2026-12-24' },
+        { updatedAt: '2026-12-31' },
+      ]),
+    ).toBe('2027-01-01')
     expect(
       latestHomeDate([
         { updatedAt: '2026-12-01' },
@@ -154,9 +159,10 @@ describe('production site discovery', () => {
   test('dates each page with its last significant content change', async () => {
     const { PAGE_LAST_MODIFIED } = await import('../src/lib/site')
 
+    for (const path of ['/', '/en'] as const) {
+      expect(PAGE_LAST_MODIFIED[path]).toBe('2027-01-01')
+    }
     for (const path of [
-      '/',
-      '/en',
       '/proyectos/rick-y-mau',
       '/en/projects/rick-y-mau',
     ] as const) {

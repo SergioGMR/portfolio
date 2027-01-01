@@ -200,9 +200,25 @@ describe('compiled apex origin', () => {
       )
     }
     const sitemap = readFileSync(new URL('dist/sitemap.xml', root), 'utf8')
+    const dates = [
+      '2027-01-01',
+      '2027-01-01',
+      ...Array<string>(4).fill('2026-10-11'),
+      ...PROFESSIONAL_PROFILE.projects.flatMap(({ updatedAt }) => [
+        updatedAt,
+        updatedAt,
+      ]),
+    ]
     expect(
-      Array.from(sitemap.matchAll(/<loc>(.*?)<\/loc>/g), (match) => match[1]),
-    ).toEqual(paths.map((path) => `https://sgmr.dev${path}`))
+      Array.from(
+        sitemap.matchAll(
+          /<url><loc>(.*?)<\/loc><lastmod>(.*?)<\/lastmod><\/url>/g,
+        ),
+        (match) => [match[1], match[2]],
+      ),
+    ).toEqual(
+      paths.map((path, index) => [`https://sgmr.dev${path}`, dates[index]]),
+    )
     expect(readFileSync(new URL('dist/robots.txt', root), 'utf8')).toContain(
       'Sitemap: https://sgmr.dev/sitemap.xml',
     )
@@ -513,7 +529,7 @@ describe('compiled portfolio content and contact choices', () => {
       '/',
       'es',
       'Sergio Morales Rodríguez, Tech Lead Full Stack. Arquitectura y desarrollo web con Laravel.',
-      'Soy Sergio Morales Rodríguez, de Las Palmas. Desarrollo aplicaciones web y APIs, con experiencia coordinando equipos de desarrollo y DevOps.',
+      'Desarrollo aplicaciones web y APIs, con experiencia coordinando equipos de desarrollo y DevOps.',
       ['Proponer un proyecto', 'Hablar de una oportunidad'],
       [
         'Proyecto para Sergio Morales',
@@ -525,7 +541,7 @@ describe('compiled portfolio content and contact choices', () => {
       '/en',
       'en',
       'Sergio Morales Rodríguez, Full Stack Tech Lead. Web architecture and development with Laravel.',
-      'I’m Sergio Morales Rodríguez, based in Las Palmas. I develop web applications and APIs, with experience coordinating development and DevOps teams.',
+      'I develop web applications and APIs, with experience coordinating development and DevOps teams.',
       ['Propose a project', 'Discuss a career opportunity'],
       ['Project for Sergio Morales', 'Career opportunity for Sergio Morales'],
       'Let’s talk about your team or your next project.',
@@ -537,9 +553,9 @@ describe('compiled portfolio content and contact choices', () => {
       expect(normalize(document.querySelector('#inicio h1')?.textContent)).toBe(
         headline,
       )
-      expect(
-        normalize(document.querySelector('#inicio')?.textContent),
-      ).toContain(intro)
+      expect(normalize(document.querySelector('#inicio p')?.textContent)).toBe(
+        intro,
+      )
       expect(title).toContain('Sergio Morales Rodríguez')
       expect(title).toContain('Laravel')
       expect(description).toContain('Laravel')
@@ -599,6 +615,53 @@ describe('compiled portfolio content and contact choices', () => {
       expect(cv?.getAttribute('target')).toBe('_blank')
       expect(cv?.getAttribute('rel')).toBe('noopener noreferrer')
       expect(document.body.textContent).not.toContain('TechLeadProfile')
+    })
+
+    test(`keeps the three hero actions with text-only labels at ${path}`, () => {
+      const { browser } = openBuiltPage(path, locale)
+      const actions = Array.from(browser.document.querySelectorAll('#inicio a'))
+      expect(
+        actions.map((action) => [
+          action.getAttribute('href'),
+          normalize(action.textContent),
+        ]),
+      ).toEqual(
+        locale === 'es'
+          ? [
+              ['#proyectos', 'Ver proyectos'],
+              ['#contacto', 'Contactar'],
+              ['/sergio-morales-es.pdf', 'Ver CV (.pdf)'],
+            ]
+          : [
+              ['#proyectos', 'View projects'],
+              ['#contacto', 'Contact'],
+              ['/sergio-morales-en.pdf', 'View CV (.pdf)'],
+            ],
+      )
+      expect(actions[0]?.querySelector('svg')).toBeNull()
+      for (const action of actions.slice(1)) {
+        expect(action.classList.contains('px-3')).toBe(true)
+        expect(action.classList.contains('min-h-12')).toBe(true)
+        expect(action.classList.contains('whitespace-nowrap')).toBe(false)
+      }
+      expect(actions[1]?.classList.contains('sm:px-6')).toBe(true)
+      expect(actions[2]?.classList.contains('sm:px-0')).toBe(true)
+    })
+
+    test(`pairs the hero facts in mobile rows with three columns on larger screens at ${path}`, () => {
+      const { browser } = openBuiltPage(path, locale)
+      const list = browser.document.querySelector('#inicio dl')!
+      expect(list.classList.contains('sm:grid-cols-3')).toBe(true)
+      expect(list.classList.contains('grid-cols-2')).toBe(false)
+      expect(list.children).toHaveLength(3)
+      for (const row of Array.from(list.children)) {
+        expect(row.classList.contains('grid')).toBe(true)
+        expect(row.classList.contains('sm:block')).toBe(true)
+        expect(Array.from(row.children).map((child) => child.tagName)).toEqual([
+          'DT',
+          'DD',
+        ])
+      }
     })
 
     test(`links capabilities to named cases and the stable Tecandu anchor at ${path}`, () => {
@@ -887,6 +950,11 @@ describe('compiled case-study answer and date', () => {
           'data-case-position',
           'data-case-updated',
         ])
+        expect(
+          Array.from(document.querySelectorAll('main article p'), (paragraph) =>
+            normalize(paragraph.textContent),
+          ),
+        ).not.toContain(locale === 'es' ? 'Caso de estudio' : 'Case study')
         // The structured image is the social card the head declares.
         const data = JSON.parse(schema!)
         expect(data.mainEntity.image).toBe(
@@ -1435,6 +1503,7 @@ describe('compiled home headings and FAQ', () => {
       )
       expect(spans[1]?.className).toContain('block')
       expect(spans[1]?.className).toContain('font-display')
+      expect(spans[1]?.className).toContain('tracking-[-0.045em]')
       // Optical size is pinned so the headline width does not depend on the
       // font size and the metric-matched fallback stays valid at every width.
       expect(spans[1]?.className).toContain(
@@ -1531,8 +1600,15 @@ describe('compiled home headings and FAQ', () => {
           links.map((link) => [
             normalize(link.textContent),
             link.getAttribute('href'),
+            link.getAttribute('aria-label'),
           ]),
-        ).toEqual(faq[index]!.links.map((link) => [link.label, link.href]))
+        ).toEqual(
+          faq[index]!.links.map((link) => [
+            link.label,
+            link.href,
+            link.accessibleLabel ?? null,
+          ]),
+        )
         for (const [linkIndex, link] of links.entries()) {
           if (faq[index]!.links[linkIndex]!.external) {
             expect(link.getAttribute('target')).toBe('_blank')
@@ -1569,6 +1645,26 @@ describe('compiled home headings and FAQ', () => {
       ).toHaveLength(1)
       expect(schema).not.toContain('FAQPage')
       expect(document.documentElement.innerHTML).not.toContain('FAQPage')
+    })
+
+    test(`lists the full project titles in two columns with room to wrap at ${path}`, () => {
+      const { browser } = openBuiltPage(path, locale)
+      const projectAnswer = browser.document.querySelectorAll(
+        '#preguntas-frecuentes [data-faq-item]',
+      )[2]!
+      const list = projectAnswer.querySelector('ul')!
+      const links = Array.from(list.querySelectorAll('a'))
+      expect(links.map((link) => normalize(link.textContent))).toEqual(
+        PROFESSIONAL_PROFILE.projects.map((project) => project.title[locale]),
+      )
+      expect(list.classList.contains('min-[320px]:grid-cols-2')).toBe(true)
+      for (const link of links) {
+        expect(link.classList.contains('min-h-11')).toBe(true)
+        expect(link.classList.contains('wrap-anywhere')).toBe(true)
+        expect(link.getAttribute('aria-label')).toContain(
+          normalize(link.textContent) ?? '',
+        )
+      }
     })
 
     test(`stacks the home sections in one column in nav order at ${path}`, () => {
@@ -1795,11 +1891,11 @@ describe('compiled lower home sections', () => {
         for (const time of period.querySelectorAll('time'))
           expect(normalize(time.textContent)).toMatch(/^[A-Za-z]{3} \d{4}$/)
         expect(period.className).toContain('whitespace-nowrap')
-        // The status line under the dates keeps its own wording.
-        if (experience.status === 'current')
-          expect(normalize(period.nextElementSibling?.textContent)).toBe(
-            `${locale === 'es' ? 'Actual' : 'Current'} · Freelance`,
-          )
+        expect(normalize(period.nextElementSibling?.textContent)).toBe(
+          experience.status === 'current'
+            ? 'Freelance'
+            : `${locale === 'es' ? 'Finalizado' : 'Completed'} · Freelance`,
+        )
         expect(normalize(row.querySelector('h3')?.textContent)).toBe(
           experience.title[locale],
         )
@@ -1848,17 +1944,22 @@ describe('compiled lower home sections', () => {
       const capabilities = PROFESSIONAL_PROFILE.capabilities
       expect(columns).toHaveLength(4)
       expect(columns[0]?.closest('ol')?.className).toContain('lg:grid-cols-4')
+      expect(
+        section.querySelector('h2')?.parentElement?.querySelector('p'),
+      ).toBeNull()
       expect(section.querySelector('.tech-tag, .bento-card')).toBeNull()
       for (const [index, column] of columns.entries()) {
         const capability = capabilities[index]!
         expect(normalize(column.querySelector('h3')?.textContent)).toBe(
           capability.label[locale],
         )
-        expect(
-          normalize(
-            column.querySelector('[data-capability-tech]')?.textContent,
-          ),
-        ).toBe(capability.technologies.join(' · '))
+        const techList = column.querySelector('[data-capability-tech]')
+        if (capability.id === 'technical-coordination')
+          expect(techList).toBeNull()
+        else
+          expect(normalize(techList?.textContent)).toBe(
+            capability.technologies.join(' · '),
+          )
         expect(
           normalize(
             column.querySelector('p:not([data-capability-tech])')?.textContent,
@@ -1907,6 +2008,21 @@ describe('compiled lower home sections', () => {
       expect(email?.className).toContain('font-display')
       expect(email?.className).toContain('min-h-11')
       expect(email?.className).toMatch(/text-\[clamp\(/)
+      expect(
+        Array.from(section.querySelectorAll('p'), (p) =>
+          normalize(p.textContent),
+        ),
+      ).toEqual(
+        locale === 'es'
+          ? [
+              'Escríbeme si buscas un perfil técnico para tu equipo o ayuda para desarrollar un producto.',
+              'Ubicado en Las Palmas, España. Experiencia freelance en backend, frontend y aplicaciones web y móviles.',
+            ]
+          : [
+              'Email me if you’re hiring for a technical role or need help building a product.',
+              'Based in Las Palmas, Spain. Freelance experience across backend, frontend, and web and mobile applications.',
+            ],
+      )
       const choices = Array.from(
         section.querySelectorAll('a[href*="?subject="]'),
       )
@@ -1940,6 +2056,7 @@ describe('compiled lower home sections', () => {
         expect(link.getAttribute('target')).toBe('_blank')
         expect(link.getAttribute('rel')).toBe('noopener noreferrer')
         expect(link.classList.contains('flex')).toBe(true)
+        expect(link.classList.contains('min-h-12')).toBe(true)
         expect(link.className).toBe(profiles[0]!.className)
         expect(link.getAttribute('aria-label')).toBe(`${name} @sergiogmr`)
         const arrows = Array.from(link.querySelectorAll('[aria-hidden="true"]'))

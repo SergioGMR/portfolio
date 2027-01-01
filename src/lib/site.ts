@@ -5,7 +5,7 @@ export const SITE_URL = 'https://sgmr.dev'
 export const CASE_STUDY_IDS = PROJECTS.map(({ id }) => id)
 
 /** Last change of the home page itself, apart from the projects it lists. */
-const HOME_UPDATED_AT = '2026-12-31'
+const HOME_UPDATED_AT = '2027-01-01'
 /** Last legal-text change; later commits only restyled the terms pages. */
 const TERMS_UPDATED_AT = '2026-10-11'
 
