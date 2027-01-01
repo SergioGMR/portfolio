@@ -494,7 +494,9 @@ describe('portfolio output verifier', () => {
   })
 
   test('rejects a case study missing its factual responsibility', async () => {
-    const project = PROFESSIONAL_PROFILE.projects[0]
+    const project = PROFESSIONAL_PROFILE.projects.find(
+      ({ id }) => id === 'jauntjar',
+    )
     if (project?.kind !== 'case-study')
       throw new Error('Missing case study fixture')
     const result = await runVerifier(

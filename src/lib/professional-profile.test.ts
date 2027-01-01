@@ -69,7 +69,7 @@ describe('professional profile', () => {
     expect(new Set(ids).size).toBe(ids.length)
     expect(new Set(projectIds).size).toBe(projectIds.length)
     expect(PROFESSIONAL_PROFILE.experiences).toHaveLength(3)
-    expect(PROFESSIONAL_PROFILE.projects).toHaveLength(8)
+    expect(PROFESSIONAL_PROFILE.projects).toHaveLength(10)
 
     for (const experience of PROFESSIONAL_PROFILE.experiences) {
       expect(experience.title.es).toBeTruthy()
@@ -89,6 +89,8 @@ describe('professional profile', () => {
       PROFESSIONAL_PROFILE.experiences as readonly Experience[]
 
     expect(projects.map(({ id }) => id)).toEqual([
+      'rick-y-mau',
+      'calima',
       'jauntjar',
       'todo-lux',
       'basuraleza',
@@ -126,6 +128,18 @@ describe('professional profile', () => {
     }
 
     expect(projects[0]).toMatchObject({
+      id: 'rick-y-mau',
+      title: { es: 'Rick y Mau', en: 'Rick y Mau' },
+      evidenceUrl: 'https://rickymau.com/',
+      experienceIds: [],
+    })
+    expect(projects[1]).toMatchObject({
+      id: 'calima',
+      title: { es: 'Calima', en: 'Calima' },
+      evidenceUrl: 'https://calima.sgmr.dev/',
+      experienceIds: [],
+    })
+    expect(projects[2]).toMatchObject({
       id: 'jauntjar',
       title: { es: 'JauntJar', en: 'JauntJar' },
       evidenceUrl: 'https://trips.sgmr.es/',
@@ -146,7 +160,7 @@ describe('professional profile', () => {
     const byId = (id: string) =>
       PROFESSIONAL_PROFILE.projects.find((project) => project.id === id)!
     expect(PROFESSIONAL_PROFILE.projects.map(({ kind }) => kind)).toEqual(
-      Array(8).fill('case-study'),
+      Array(10).fill('case-study'),
     )
 
     expect(byId('wattly')).toMatchObject({
@@ -224,7 +238,7 @@ describe('professional profile', () => {
       evidenceUrl: 'https://github.com/SergioGMR/uploadimg-desktop/releases',
     })
 
-    for (const id of ['jauntjar', 'todo-lux', 'basuraleza']) {
+    for (const id of ['rick-y-mau', 'jauntjar', 'todo-lux', 'basuraleza']) {
       expect(byId(id).titleFocus.es).toBe('Desarrollo con Laravel')
       expect(byId(id).titleFocus.en).toBe('Laravel development')
     }
@@ -232,6 +246,8 @@ describe('professional profile', () => {
 
   test('translates each new case study without copying the Spanish text', () => {
     for (const id of [
+      'rick-y-mau',
+      'calima',
       'wattly',
       'tvradar',
       'duellum',

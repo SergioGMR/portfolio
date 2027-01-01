@@ -12,9 +12,24 @@ const projectsSource = await readFile(
   'utf8',
 )
 
+/** Projects with no linked experience: the two newest and the former showcases. */
+const independentIds = [
+  'rick-y-mau',
+  'calima',
+  'wattly',
+  'tvradar',
+  'duellum',
+  'uploadimg',
+  'uploadimg-desktop',
+]
+const projectById = (id: string) =>
+  PROFESSIONAL_PROFILE.projects.find((project) => project.id === id)!
+
 describe('portfolio projects', () => {
-  test('keeps the eight projects in order, all as bilingual case studies', () => {
+  test('keeps the ten projects in order, all as bilingual case studies', () => {
     expect(PROFESSIONAL_PROFILE.projects.map(({ id }) => id)).toEqual([
+      'rick-y-mau',
+      'calima',
       'jauntjar',
       'todo-lux',
       'basuraleza',
@@ -28,7 +43,8 @@ describe('portfolio projects', () => {
       PROFESSIONAL_PROFILE.projects.every(({ kind }) => kind === 'case-study'),
     ).toBe(true)
 
-    for (const project of PROFESSIONAL_PROFILE.projects.slice(3)) {
+    for (const id of independentIds) {
+      const project = projectById(id)
       expect(project.title.es).toBeTruthy()
       expect(project.title.en).toBeTruthy()
       expect(project.summary.es).toBeTruthy()
@@ -97,10 +113,12 @@ describe('portfolio projects', () => {
   test('uses unique IDs and the verified public destinations', () => {
     const projects = PROFESSIONAL_PROFILE.projects
     const ids = projects.map(({ id }) => id)
-    const urls = projects.slice(3).map(({ evidenceUrl }) => evidenceUrl)
+    const urls = independentIds.map((id) => projectById(id).evidenceUrl)
 
     expect(new Set(ids).size).toBe(projects.length)
     expect(urls).toEqual([
+      'https://rickymau.com/',
+      'https://calima.sgmr.dev/',
       'https://wattly-alpha.vercel.app/',
       'https://tvradar.sgmr.es/',
       'https://duellum.vercel.app/',
@@ -135,24 +153,29 @@ describe('portfolio projects', () => {
       'duellum.webp',
       'uploadimg.webp',
       'uploadimg-desktop.webp',
+      'rick-y-mau.webp',
+      'calima.webp',
     ]) {
       expect(projectsSource).toContain(asset)
     }
   })
 
   test('stores each genuine screenshot at the card aspect ratio', async () => {
-    for (const asset of [
-      'wattly.webp',
-      'tvradar.webp',
-      'duellum.webp',
-      'uploadimg.webp',
-      'uploadimg-desktop.webp',
-    ]) {
+    for (const [asset, width, height] of [
+      ['wattly.webp', 900, 480],
+      ['tvradar.webp', 900, 480],
+      ['duellum.webp', 900, 480],
+      ['uploadimg.webp', 900, 480],
+      ['uploadimg-desktop.webp', 900, 480],
+      // Large enough to feed the 1200x630 social card without upscaling.
+      ['rick-y-mau.webp', 1200, 640],
+      ['calima.webp', 1200, 640],
+    ] as const) {
       const path = join(root, 'src/assets/projects', asset)
       const metadata = await sharp(path).metadata()
 
-      expect(metadata.width).toBe(900)
-      expect(metadata.height).toBe(480)
+      expect(metadata.width).toBe(width)
+      expect(metadata.height).toBe(height)
       expect(statSync(path).size).toBeGreaterThan(5_000)
     }
   })

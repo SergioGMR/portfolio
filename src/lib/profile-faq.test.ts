@@ -172,8 +172,8 @@ describe('createProfileFaq', () => {
         for (const [index, project] of caseStudies.entries()) {
           expect(item.links[index]!.label).toContain(project.title[language])
         }
-        expect(caseStudies).toHaveLength(8)
-        expect(item.links).toHaveLength(8)
+        expect(caseStudies).toHaveLength(10)
+        expect(item.links).toHaveLength(10)
       })
 
       test('has no other projects to mention, so it omits that sentence', () => {

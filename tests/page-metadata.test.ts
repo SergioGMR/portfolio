@@ -149,6 +149,8 @@ describe('page schema dates and site', () => {
 
 describe('case-study titles', () => {
   const expectedFocus = {
+    'rick-y-mau': ['Desarrollo con Laravel', 'Laravel development'],
+    calima: ['Juego web con Astro', 'Astro web game'],
     jauntjar: ['Desarrollo con Laravel', 'Laravel development'],
     'todo-lux': ['Desarrollo con Laravel', 'Laravel development'],
     basuraleza: ['Desarrollo con Laravel', 'Laravel development'],
@@ -169,7 +171,7 @@ describe('case-study titles', () => {
     }
   })
 
-  test('covers all eight case studies', () => {
+  test('covers all ten case studies', () => {
     expect(caseStudies.map(({ id }) => id).sort()).toEqual(
       Object.keys(expectedFocus).sort(),
     )
@@ -191,9 +193,13 @@ describe('case-study titles', () => {
   test('does not claim Laravel for projects that do not use it', () => {
     for (const project of caseStudies) {
       if (
-        ['wattly', 'duellum', 'uploadimg', 'uploadimg-desktop'].includes(
-          project.id,
-        )
+        [
+          'calima',
+          'wattly',
+          'duellum',
+          'uploadimg',
+          'uploadimg-desktop',
+        ].includes(project.id)
       ) {
         for (const language of languages)
           expect(

@@ -136,7 +136,7 @@ function languageHref(browser: Window, language: string) {
 }
 
 describe('compiled apex origin', () => {
-  test('uses the independently confirmed apex in all 22 page identities and discovery URLs', () => {
+  test('uses the independently confirmed apex in all 26 page identities and discovery URLs', () => {
     const paths = [
       '/',
       '/en',
@@ -149,7 +149,7 @@ describe('compiled apex origin', () => {
         `/en/projects/${id}`,
       ]),
     ]
-    expect(paths).toHaveLength(22)
+    expect(paths).toHaveLength(26)
     for (const path of paths) {
       const { browser, schema } = openBuiltPage(path, 'es')
       const document = browser.document
@@ -450,7 +450,9 @@ describe('compiled Solutec removal and retained Tecandu experience', () => {
           .join(' '),
       ).not.toMatch(/solutec/i)
       expect(schema).not.toMatch(/solutec/i)
-      expect(browser.document.querySelectorAll('#proyectos h3')).toHaveLength(8)
+      expect(browser.document.querySelectorAll('#proyectos h3')).toHaveLength(
+        10,
+      )
       const desktopPath = `${locale === 'es' ? '/proyectos' : '/en/projects'}/uploadimg-desktop`
       const desktopCard = browser.document.querySelector(
         `#proyectos a[href="${desktopPath}"]`,
@@ -649,20 +651,29 @@ describe('compiled portfolio content and contact choices', () => {
       'Mobile application development with Quasar Framework',
       'Laravel backend and web and mobile applications developed for waste characterization.',
     ],
-    ...PROFESSIONAL_PROFILE.projects
-      .slice(3)
-      .flatMap((project) =>
-        (['es', 'en'] as const).map(
-          (locale) =>
-            [
-              project.id,
-              locale,
-              project.summary[locale],
-              project.tasks[locale][0]!,
-              project.result[locale],
-            ] as const,
-        ),
-      ),
+    ...[
+      'rick-y-mau',
+      'calima',
+      'wattly',
+      'tvradar',
+      'duellum',
+      'uploadimg',
+      'uploadimg-desktop',
+    ].flatMap((id) => {
+      const project = PROFESSIONAL_PROFILE.projects.find(
+        (candidate) => candidate.id === id,
+      )!
+      return (['es', 'en'] as const).map(
+        (locale) =>
+          [
+            project.id,
+            locale,
+            project.summary[locale],
+            project.tasks[locale][0]!,
+            project.result[locale],
+          ] as const,
+      )
+    }),
   ] as const) {
     test(`adds documented detail beyond the ${id} card in ${locale}`, () => {
       const home = locale === 'es' ? '/' : '/en'
@@ -1236,12 +1247,12 @@ describe('compiled home headings and FAQ', () => {
       )
     })
 
-    test(`lists eight numbered project rows with at most four technologies at ${path}`, () => {
+    test(`lists ten numbered project rows with at most four technologies at ${path}`, () => {
       const { browser } = openBuiltPage(path, locale)
       const rows = Array.from(
         browser.document.querySelectorAll('#proyectos ol > li'),
       )
-      expect(rows).toHaveLength(8)
+      expect(rows).toHaveLength(10)
       const prefix = locale === 'es' ? '/proyectos' : '/en/projects'
       for (const [index, row] of rows.entries()) {
         const project = PROFESSIONAL_PROFILE.projects[index]!
@@ -1977,8 +1988,8 @@ describe('compiled content security policy', () => {
     ) as Record<string, string[]>
   }
 
-  test('covers all 23 emitted pages, the 404 included', () => {
-    expect(pages).toHaveLength(23)
+  test('covers all 27 emitted pages, the 404 included', () => {
+    expect(pages).toHaveLength(27)
     expect(pages).toContain('404.html')
     expect(
       globSync('**/*.html', { cwd: new URL('dist/', root) }).sort(),

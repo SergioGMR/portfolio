@@ -34,12 +34,14 @@ describe('production site discovery', () => {
     const xml = createSitemapXml(SITE_URL)
 
     expect(SITE_URL).toBe('https://sgmr.dev')
-    expect(INDEXABLE_PATHS).toHaveLength(22)
+    expect(INDEXABLE_PATHS).toHaveLength(26)
     expect(INDEXABLE_PATHS).toContain('/en')
     expect(INDEXABLE_PATHS).toContain('/en/acezone/tos')
     expect(INDEXABLE_PATHS).toContain('/proyectos/jauntjar')
     expect(INDEXABLE_PATHS).toContain('/en/projects/basuraleza')
     for (const id of [
+      'rick-y-mau',
+      'calima',
       'wattly',
       'tvradar',
       'duellum',
@@ -155,6 +157,14 @@ describe('production site discovery', () => {
     for (const path of [
       '/',
       '/en',
+      '/proyectos/rick-y-mau',
+      '/en/projects/rick-y-mau',
+      '/proyectos/calima',
+      '/en/projects/calima',
+    ] as const) {
+      expect(PAGE_LAST_MODIFIED[path]).toBe('2026-12-24')
+    }
+    for (const path of [
       '/proyectos/jauntjar',
       '/en/projects/jauntjar',
       '/proyectos/todo-lux',

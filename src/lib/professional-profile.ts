@@ -24,7 +24,10 @@ export interface Experience {
 export interface CaseStudyProject {
   readonly id: string
   readonly kind: 'case-study'
-  /** Last significant change of the project page (`YYYY-MM-DD`). */
+  /**
+   * Last significant change of the project page (`YYYY-MM-DD`). A new neighbour
+   * link or position number alone does not count as a change.
+   */
   readonly updatedAt: string
   readonly title: Localized<string>
   /** What the project is, as the SEO title states it ("Aplicación web con React"). */
@@ -230,6 +233,123 @@ function getExperienceTasks(id: string): Localized<readonly string[]> {
 
 /** One record per project; its id and date also feed the sitemap. */
 export const PROJECTS = [
+  {
+    id: 'rick-y-mau',
+    kind: 'case-study',
+    updatedAt: '2026-12-24',
+    title: { es: 'Rick y Mau', en: 'Rick y Mau' },
+    titleFocus: { es: 'Desarrollo con Laravel', en: 'Laravel development' },
+    summary: {
+      es: 'Pedidos online de una hamburguesería de Arucas, con TPV web, pantalla de cocina y backoffice en una sola aplicación Laravel.',
+      en: 'Online ordering for a burger restaurant in Arucas, with a web POS, a kitchen display, and a backoffice in a single Laravel application.',
+    },
+    tasks: {
+      es: [
+        'Carta con categorías, variantes y personalización de cada producto',
+        'Pedido online con pago con tarjeta y recogida en el local',
+        'TPV web para el mostrador',
+        'Pantalla de cocina en tiempo real',
+        'Backoffice para la carta, los pedidos y la operación diaria',
+        'Pruebas unitarias, de integración y de navegador con Pest',
+      ],
+      en: [
+        'Menu with categories, variants, and customization of each product',
+        'Online ordering with card payment and store pickup',
+        'Web POS for the counter',
+        'Real-time kitchen display',
+        'Backoffice for the menu, orders, and daily operations',
+        'Unit, integration, and browser tests with Pest',
+      ],
+    },
+    problem: {
+      es: 'En una hamburguesería, el pedido online, el mostrador y la cocina tienen que trabajar con la misma carta y los mismos pedidos. Con herramientas separadas, cada cambio se repite en varios sitios.',
+      en: 'In a burger restaurant, online orders, the counter, and the kitchen have to work with the same menu and the same orders. With separate tools, every change is repeated in several places.',
+    },
+    responsibility: {
+      es: 'Desarrollo en solitario: arquitectura, base de datos, web pública, TPV, pantalla de cocina, backoffice y despliegue.',
+      en: 'Built solo: architecture, database, public website, POS, kitchen display, backoffice, and deployment.',
+    },
+    solution: {
+      es: 'Una sola aplicación Laravel 13, organizada en módulos por dominio y con una única base de datos PostgreSQL. La web pública, el TPV y la pantalla de cocina usan Livewire 4; el backoffice, FilamentPHP. Los pedidos llegan a la cocina en tiempo real con Laravel Reverb. En la web, el cliente personaliza su pedido, lo paga con tarjeta y lo recoge en el local.',
+      en: 'A single Laravel 13 application, organized into domain modules and with one PostgreSQL database. The public website, the POS, and the kitchen display use Livewire 4; the backoffice uses FilamentPHP. Laravel Reverb delivers orders to the kitchen in real time. On the website, customers customize their order, pay by card, and pick it up at the store.',
+    },
+    result: {
+      es: 'Una web pública en producción en rickymau.com, con carta, personalización, pago online y recogida en el local. El TPV web, la pantalla de cocina y el backoffice del restaurante, en la misma aplicación.',
+      en: 'A public website in production at rickymau.com, with the menu, customization, online payment, and store pickup. The restaurant’s web POS, kitchen display, and backoffice, in the same application.',
+    },
+    technologies: [
+      'Laravel 13',
+      'PHP 8.4',
+      'Livewire 4',
+      'FilamentPHP',
+      'Laravel Reverb',
+      'PostgreSQL',
+      'Redis',
+      'Tailwind CSS 4',
+      'Vite',
+      'Pest',
+      'Playwright',
+    ],
+    evidenceUrl: 'https://rickymau.com/',
+    imageKey: 'rick-y-mau',
+    experienceIds: [],
+  },
+  {
+    id: 'calima',
+    kind: 'case-study',
+    updatedAt: '2026-12-24',
+    title: { es: 'Calima', en: 'Calima' },
+    titleFocus: { es: 'Juego web con Astro', en: 'Astro web game' },
+    summary: {
+      es: 'Juego gratis de lógica y misterio en el navegador: ocho casos, uno por isla canaria, que se resuelven razonando, sin adivinar.',
+      en: 'A free browser game of logic and mystery: eight cases, one for each Canary Island, solved by reasoning and never by guessing. In Spanish.',
+    },
+    tasks: {
+      es: [
+        'Pistas modeladas como datos: la frase y la lógica salen del mismo objeto',
+        'Dos solucionadores que comprueban que cada caso tiene una sola solución y no obliga a adivinar',
+        'Ayuda por pasos: primero dónde mirar, después por qué y, al final, la jugada',
+        'Desenlaces guardados en el servidor, con una compilación que falla si se filtran',
+        'Pixel art dibujado por código en canvas',
+        'Pruebas de reglas, casos, servidor y web compilada con Vitest',
+      ],
+      en: [
+        'Clues modeled as data: the sentence and the logic come from the same object',
+        'Two solvers that check that every case has a single solution and never requires a guess',
+        'Step-by-step help: first where to look, then why, and finally the move',
+        'Endings kept on the server, with a build that fails if they leak',
+        'Pixel art drawn by code on canvas',
+        'Tests for the rules, the cases, the server, and the built site with Vitest',
+      ],
+    },
+    problem: {
+      es: 'Un juego de deducción solo es justo si cada caso tiene una única solución y se llega a ella razonando. Calima lleva esa idea a Canarias: un crimen por isla, con tableros de 5×5 a 9×9.',
+      en: 'A deduction game is only fair if every case has a single solution that you can reach by reasoning. Calima brings that idea to the Canary Islands: one crime per island, on boards from 5×5 to 9×9.',
+    },
+    responsibility: {
+      es: 'Proyecto personal desarrollado en solitario: casos, reglas, interfaz, arte y despliegue.',
+      en: 'Personal project built solo: cases, rules, interface, art, and deployment.',
+    },
+    solution: {
+      es: 'Astro 7 y TypeScript, sin framework de interfaz, con páginas estáticas y una sola ruta de servidor en Vercel. Un solucionador prueba todas las combinaciones y demuestra que solo hay una solución. El otro razona paso a paso, como una persona, y su razonamiento es el que usa la ayuda. El navegador envía la acusación y solo recibe el desenlace si es correcta. Cada sprite es una cuadrícula de caracteres sobre una paleta de 32 colores.',
+      en: 'Astro 7 and TypeScript, without an interface framework, with static pages and a single server route on Vercel. One solver tries every arrangement and proves that there is only one solution. The other reasons step by step, as a person would, and the help uses that same reasoning. The browser sends the accusation and gets the ending back only if it is right. Every sprite is a grid of characters over a palette of 32 colors.',
+    },
+    result: {
+      es: 'Un juego público en calima.sgmr.dev con ocho casos, un caso de prueba en la portada, un mapa y una guía. Funciona en el móvil, sin cuentas, cookies ni analítica, y el progreso se guarda en el navegador.',
+      en: 'A public game at calima.sgmr.dev with eight cases, a small trial case on the landing page, a map, and a guide. It works on phones, without accounts, cookies, or analytics, and progress is kept in the browser.',
+    },
+    technologies: [
+      'Astro 7',
+      'TypeScript',
+      'Canvas',
+      'Bun',
+      'Vercel',
+      'Vitest',
+    ],
+    evidenceUrl: 'https://calima.sgmr.dev/',
+    imageKey: 'calima',
+    experienceIds: [],
+  },
   {
     id: 'jauntjar',
     kind: 'case-study',

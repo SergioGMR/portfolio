@@ -6,11 +6,11 @@ import sharp from 'sharp'
 
 /**
  * Dedicated Open Graph sources for the case studies whose page images are
- * 900x480 (all of them except JauntJar). Astro's `getImage` never enlarges a source, so the cards would come
+ * 900x480. Astro's `getImage` never enlarges a source, so the cards would come
  * out 900x480 instead of 1200x630. These sources are the page images
  * upscaled (about 1.33x, lanczos3, cover) and are used only for `og:image`;
- * the on-page images are untouched. JauntJar needs none: its source is already
- * 1200x640.
+ * the on-page images are untouched. Rick y Mau, Calima and JauntJar need none:
+ * their page images are already 1200x640.
  *
  * Reproduce with `bun run social:build`.
  */

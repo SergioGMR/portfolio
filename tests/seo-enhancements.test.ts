@@ -12,6 +12,8 @@ describe('bilingual URL contract', () => {
     ['/acezone/tos', '/en/acezone/tos'],
     ['/wattly/tos', '/en/wattly/tos'],
     ...[
+      'rick-y-mau',
+      'calima',
       'jauntjar',
       'todo-lux',
       'basuraleza',
