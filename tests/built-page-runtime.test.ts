@@ -1075,6 +1075,21 @@ describe('compiled page language enhancement', () => {
       )
       expect(languageHref(browser, 'es')).toBe('/#proyectos')
       expect(languageHref(browser, 'en')).toBe('/en#proyectos')
+      const links = Array.from(
+        browser.document.querySelectorAll('a[data-language-link]'),
+      )
+      expect(
+        links.map((link) => [
+          link.textContent.trim(),
+          link.getAttribute('aria-label'),
+          link.getAttribute('lang'),
+          link.getAttribute('hreflang'),
+          link.getAttribute('aria-current'),
+        ]),
+      ).toEqual([
+        ['ES', 'ES, Español', 'es', 'es', locale === 'es' ? 'page' : null],
+        ['EN', 'EN, English', 'en', 'en', locale === 'en' ? 'page' : null],
+      ])
       browser.location.hash = '#contacto'
       browser.dispatchEvent(new browser.HashChangeEvent('hashchange'))
       expect(languageHref(browser, 'es')).toBe('/#contacto')
@@ -1989,6 +2004,68 @@ describe('compiled stylesheet scope and tokens', () => {
     expect(stylesheet()).toMatch(/content:\s*"→"\s*\/\s*""/)
   })
 
+  test('offsets page scroll padding on header controls at each breakpoint', () => {
+    const { browser } = openBuiltPage('/', 'es')
+    const document = browser.document
+    const css = stylesheet()
+    const viewportQuery =
+      /@media\s*\(width\s*>=\s*([\d.]+rem)\)\s*\{((?:[^{}]+\{[^{}]*\})+)\}/g
+    const rootPadding = (rules: string) =>
+      /(?:^|[{}])\s*html\s*\{[^{}]*\bscroll-padding-top:\s*([\d.]+rem)/.exec(
+        rules,
+      )?.[1]
+
+    const viewportRules = Array.from(css.matchAll(viewportQuery))
+    const desktopViewport = viewportRules.find((match) =>
+      rootPadding(match[2]!),
+    )
+    expect(desktopViewport).toBeDefined()
+    const [, desktopWidth, desktopRootRules] = desktopViewport!
+    const desktopRules = viewportRules
+      .filter((match) => match[1] === desktopWidth)
+      .map((match) => match[2])
+      .join('')
+    const baseRules = css.replace(viewportQuery, '')
+
+    for (const [rules, padding] of [
+      [baseRules, rootPadding(baseRules)],
+      [desktopRules, rootPadding(desktopRootRules!)],
+    ] as const) {
+      expect(padding).toBeDefined()
+      const offsets = Array.from(
+        rules.matchAll(
+          /\.([^\s{}]+)\s+:is\(a,\s*button,\s*select\)\s*\{\s*scroll-margin-top:\s*(-[\d.]+rem)\s*;?\s*\}/g,
+        ),
+        ([, name, margin]) => [name!.replace(/\\(.)/g, '$1'), margin],
+      )
+      expect(offsets.map(([, margin]) => margin)).toEqual([`-${padding}`])
+      const [className] = offsets[0]!
+      expect(
+        Array.from(document.querySelectorAll('[class]'))
+          .filter((element) => element.classList.contains(className!))
+          .map((element) => element.tagName),
+      ).toEqual(['HEADER'])
+    }
+  })
+
+  for (const [path, locale] of [
+    ['/#contacto', 'es'],
+    ['/en#contacto', 'en'],
+  ] as const) {
+    test(`ships the instant-scroll utility without changing static page scrolling at ${path}`, () => {
+      const { browser } = openBuiltPage(path, locale)
+      expect(
+        browser.document.documentElement.classList.contains('scroll-auto'),
+      ).toBe(false)
+      expect(
+        browser.document.getElementById('contacto')?.getAttribute('style'),
+      ).toBeNull()
+      const css = stylesheet()
+      expect(css).toMatch(/\.scroll-auto\s*\{\s*scroll-behavior:\s*auto\s*\}/)
+      expect(css).not.toContain('contact-fonts-pending')
+    })
+  }
+
   test('compiles the mobile nav mask into the stylesheet without inline styles', () => {
     const css = stylesheet()
     const gradient =
@@ -2032,6 +2109,14 @@ describe('compiled header identity', () => {
       expect(text).toContain(
         locale === 'es' ? 'Disponible para colaborar' : 'Open to collaborate',
       )
+      const separators = Array.from(
+        strip?.querySelectorAll('[aria-hidden="true"]') ?? [],
+      ).filter((node) => node.textContent.trim() === '/')
+      expect(separators).toHaveLength(2)
+      for (const separator of separators) {
+        expect(separator.classList.contains('hidden')).toBe(true)
+        expect(separator.classList.contains('sm:inline')).toBe(true)
+      }
       expect(strip?.closest('header')).toBeNull()
     })
 
@@ -2078,24 +2163,34 @@ describe('compiled section navigation', () => {
     en: ['Projects', 'Experience', 'Stack', 'FAQ', 'Contact'],
   }
 
-  function openTrackedPage(path: string, locale: 'es' | 'en') {
+  function openTrackedPage(
+    path: string,
+    locale: 'es' | 'en',
+    withObserver = true,
+    configureBrowser?: (browser: Window) => void,
+  ) {
     const observers: {
       callback: (entries: unknown[]) => void
       observed: { id: string }[]
     }[] = []
     const { browser } = openBuiltPage(path, locale, (browser) => {
-      ;(browser as unknown as Record<string, unknown>).IntersectionObserver =
-        class {
-          observed: { id: string }[] = []
-          constructor(callback: (entries: unknown[]) => void) {
-            observers.push({ callback, observed: this.observed })
-          }
-          observe(element: { id: string }) {
-            this.observed.push(element)
-          }
-          unobserve() {}
-          disconnect() {}
-        } as never
+      configureBrowser?.(browser)
+      const globals = browser as unknown as Record<string, unknown>
+      if (!withObserver) {
+        delete globals.IntersectionObserver
+        return
+      }
+      globals.IntersectionObserver = class {
+        observed: { id: string }[] = []
+        constructor(callback: (entries: unknown[]) => void) {
+          observers.push({ callback, observed: this.observed })
+        }
+        observe(element: { id: string }) {
+          this.observed.push(element)
+        }
+        unobserve() {}
+        disconnect() {}
+      }
     })
     const document = browser.document
     // happy-dom does not run inline classic scripts from document.write.
@@ -2116,6 +2211,123 @@ describe('compiled section navigation', () => {
       spy!.callback([{ target: document.getElementById(id), isIntersecting }])
     }
     return { browser, run, current, report }
+  }
+
+  function simulatePageScroll(browser: Window, pageHeight: number) {
+    let position = 0
+    let heightReads = 0
+    Object.defineProperties(browser.document.scrollingElement, {
+      clientHeight: { get: () => browser.innerHeight },
+      scrollHeight: {
+        get: () => {
+          heightReads++
+          return pageHeight
+        },
+      },
+      scrollTop: { get: () => position },
+    })
+    Object.defineProperty(browser, 'scrollY', { get: () => position })
+    return {
+      scroll: (y: number) => {
+        position = y
+        browser.dispatchEvent(new browser.Event('scroll'))
+      },
+      heightReads: () => heightReads,
+      setHeight: (height: number) => {
+        pageHeight = height
+      },
+    }
+  }
+
+  function nextBrowserTask(browser: Window) {
+    return new Promise<void>((resolve) => {
+      browser.setTimeout(resolve, 0)
+    })
+  }
+
+  test('preserves a scroll-auto class that was already present', async () => {
+    const { browser, run } = openTrackedPage('/#proyectos', 'es')
+    const html = browser.document.documentElement
+    html.classList.add('scroll-auto')
+    run()
+    browser.dispatchEvent(new browser.Event('pageshow'))
+    await nextBrowserTask(browser)
+    expect(html.classList.contains('scroll-auto')).toBe(true)
+  })
+
+  test('keeps the normal scroll preference on a case-study fragment', () => {
+    const { browser, run } = openTrackedPage(
+      '/proyectos/rick-y-mau#main-content',
+      'es',
+    )
+    run()
+    expect(
+      browser.document.documentElement.classList.contains('scroll-auto'),
+    ).toBe(false)
+  })
+
+  for (const [path, locale, withObserver] of [
+    ['/', 'es', true],
+    ['/en', 'en', false],
+    ['/proyectos/jauntjar', 'es', true],
+    ['/en/acezone/tos', 'en', false],
+  ] as const) {
+    test(`scrolls the focused link only as far as needed at ${path}`, () => {
+      const { browser, run } = openTrackedPage(path, locale, withObserver)
+      expect('IntersectionObserver' in browser).toBe(withObserver)
+      const doc = browser.document
+      const nav = doc.querySelector<HappyHTMLElement>('[data-section-nav]')!
+      const experience = nav.querySelector<HappyHTMLElement>(
+        'a[href$="#experiencia"]',
+      )!
+      const contact = nav.querySelector<HappyHTMLElement>('a:last-child')!
+      const width = () => browser.innerWidth - 32
+      nav.style.paddingRight = '48px'
+      Object.defineProperties(nav, {
+        clientWidth: { get: width },
+        scrollWidth: { value: 509 },
+      })
+      nav.getBoundingClientRect = () => new browser.DOMRect(16, 0, width(), 44)
+      experience.getBoundingClientRect = () =>
+        new browser.DOMRect(115 - nav.scrollLeft, 0, 100, 44)
+      contact.getBoundingClientRect = () =>
+        new browser.DOMRect(395 - nav.scrollLeft, 0, 82, 44)
+      const unexpectedScroll = () => {
+        throw new Error('section focus must only change the nav scrollLeft')
+      }
+      browser.scrollTo = unexpectedScroll
+      nav.scrollTo = unexpectedScroll
+      experience.scrollIntoView = unexpectedScroll
+      contact.scrollIntoView = unexpectedScroll
+      Object.defineProperty(browser, 'scrollY', { value: 380 })
+      browser.innerWidth = 390
+      run()
+
+      nav.scrollLeft = 120
+      contact.focus()
+      expect(nav.scrollLeft).toBe(120)
+      expect(doc.activeElement).toBe(contact)
+
+      browser.innerWidth = 320
+      browser.dispatchEvent(new browser.Event('resize'))
+      expect(nav.scrollLeft).toBe(173)
+      expect(doc.activeElement).toBe(contact)
+      browser.innerWidth = 768
+      browser.dispatchEvent(new browser.Event('resize'))
+      expect(nav.scrollLeft).toBe(173)
+      nav.scrollLeft = 0 // Simulate native clamping when overflow disappears.
+      browser.innerWidth = 390
+      browser.dispatchEvent(new browser.Event('resize'))
+      expect(nav.scrollLeft).toBe(103)
+
+      experience.focus()
+      expect(nav.scrollLeft).toBe(99)
+      expect(doc.activeElement).toBe(experience)
+      contact.focus()
+      expect(nav.scrollLeft).toBe(103)
+      expect(doc.activeElement).toBe(contact)
+      expect(browser.scrollY).toBe(380)
+    })
   }
 
   for (const [path, locale, label, home] of pagesByLocale) {
@@ -2206,6 +2418,253 @@ describe('compiled section navigation', () => {
       expect(current()).toEqual([])
     })
 
+    test(`prefers Contact only at the end when it shares the band with FAQ at ${path}`, () => {
+      const { browser, run, current, report } = openTrackedPage(path, locale)
+      const { scroll, heightReads } = simulatePageScroll(browser, 9_000)
+      browser.innerWidth = 1920
+      browser.innerHeight = 1080
+      const historyLength = browser.history.length
+      const unexpectedScroll = () => {
+        throw new Error(
+          'section tracking must leave page scroll to the browser',
+        )
+      }
+      browser.scrollTo = unexpectedScroll
+      browser.scrollBy = unexpectedScroll
+
+      run()
+      report('preguntas-frecuentes', true)
+      report('contacto', true)
+      expect(current()).toEqual(['preguntas-frecuentes'])
+      expect(languageHref(browser, 'es')).toBe('/#preguntas-frecuentes')
+      expect(languageHref(browser, 'en')).toBe('/en#preguntas-frecuentes')
+
+      const readsBeforeScroll = heightReads()
+      scroll(7600)
+      scroll(7900)
+      expect(heightReads()).toBe(readsBeforeScroll)
+
+      // Scrolling can hit the end without either overlap changing.
+      scroll(7919.5)
+      expect(current()).toEqual(['contacto'])
+      expect(languageHref(browser, 'es')).toBe('/#contacto')
+      expect(languageHref(browser, 'en')).toBe('/en#contacto')
+
+      scroll(7900)
+      expect(current()).toEqual(['preguntas-frecuentes'])
+      expect(languageHref(browser, 'es')).toBe('/#preguntas-frecuentes')
+      expect(languageHref(browser, 'en')).toBe('/en#preguntas-frecuentes')
+      expect(browser.location.hash).toBe('')
+      expect(browser.history.length).toBe(historyLength)
+    })
+
+    test(`follows the resized page end even when Contact never crosses the band at ${path}`, () => {
+      const { browser, run, current, report } = openTrackedPage(
+        `${path}#contacto`,
+        locale,
+      )
+      const { scroll, setHeight } = simulatePageScroll(browser, 8_100)
+      browser.innerWidth = 1440
+      browser.innerHeight = 1120
+      run()
+      scroll(6980)
+      report('preguntas-frecuentes', true)
+      expect(current()).toEqual(['contacto'])
+      expect(languageHref(browser, 'es')).toBe('/#contacto')
+      expect(languageHref(browser, 'en')).toBe('/en#contacto')
+
+      setHeight(8_300)
+      browser.dispatchEvent(new browser.Event('resize'))
+      expect(current()).toEqual(['preguntas-frecuentes'])
+      scroll(7180)
+      expect(current()).toEqual(['contacto'])
+      expect(languageHref(browser, 'es')).toBe('/#contacto')
+      expect(languageHref(browser, 'en')).toBe('/en#contacto')
+      expect(browser.location.hash).toBe('#contacto')
+    })
+
+    test(`uses an instant initial jump while web fonts settle at ${path}`, async () => {
+      const { browser, run, current, report } = openTrackedPage(
+        `${path}#contacto`,
+        locale,
+      )
+      const { scroll, setHeight } = simulatePageScroll(browser, 9_000)
+      const html = browser.document.documentElement
+      Object.defineProperty(browser, 'performance', {
+        value: { now: browser.performance.now.bind(browser.performance) },
+      })
+      const contact = browser.document.getElementById('contacto')!
+      const unexpectedScroll = () => {
+        throw new Error('font readiness must leave page scroll to the browser')
+      }
+      browser.scroll = unexpectedScroll
+      browser.scrollTo = unexpectedScroll
+      browser.scrollBy = unexpectedScroll
+      contact.scrollIntoView = unexpectedScroll
+      browser.innerHeight = 1080
+      let finishLoadingFonts = () => {}
+      const ready = new Promise<void>((resolve) => {
+        finishLoadingFonts = resolve
+      })
+      Object.defineProperty(browser.document, 'fonts', { value: { ready } })
+      expect(html.classList.contains('scroll-auto')).toBe(false)
+      run()
+      expect(html.classList.contains('scroll-auto')).toBe(true)
+      scroll(7900)
+      report('preguntas-frecuentes', true)
+      expect(current()).toEqual(['preguntas-frecuentes'])
+
+      const position = browser.scrollY
+      browser.dispatchEvent(new browser.Event('pageshow'))
+      await nextBrowserTask(browser)
+      expect(html.classList.contains('scroll-auto')).toBe(true)
+      setHeight(8_980)
+      finishLoadingFonts()
+      await ready
+      expect(html.classList.contains('scroll-auto')).toBe(true)
+      await nextBrowserTask(browser)
+      expect(html.classList.contains('scroll-auto')).toBe(false)
+      expect(browser.scrollY).toBe(position)
+      expect(current()).toEqual(['contacto'])
+      expect(languageHref(browser, 'es')).toBe('/#contacto')
+      expect(languageHref(browser, 'en')).toBe('/en#contacto')
+    })
+
+    test(`restores the reading position and scroll preference without animation frames at ${path}`, async () => {
+      const { browser, run, current, report } = openTrackedPage(
+        `${path}#proyectos`,
+        locale,
+        true,
+        (browser) => {
+          Object.defineProperty(browser, 'performance', {
+            value: {
+              now: browser.performance.now.bind(browser.performance),
+              getEntriesByType: (type: string) =>
+                type === 'navigation' ? [{ type: 'back_forward' }] : [],
+            },
+          })
+        },
+      )
+      const { scroll } = simulatePageScroll(browser, 9_000)
+      const html = browser.document.documentElement
+      Object.defineProperty(browser, 'requestAnimationFrame', {
+        value: () => undefined,
+      })
+      let finishLoadingFonts = () => {}
+      const ready = new Promise<void>((resolve) => {
+        finishLoadingFonts = resolve
+      })
+      Object.defineProperty(browser.document, 'fonts', { value: { ready } })
+      const contact = browser.document.getElementById('contacto')!
+      const unexpectedScroll = () => {
+        throw new Error(
+          'history restoration must leave scrolling to the browser',
+        )
+      }
+      browser.scroll = unexpectedScroll
+      browser.scrollTo = unexpectedScroll
+      browser.scrollBy = unexpectedScroll
+      contact.scrollIntoView = unexpectedScroll
+      const historyLength = browser.history.length
+      const position = 7531
+      scroll(position)
+
+      expect(html.classList.contains('scroll-auto')).toBe(false)
+      run()
+      expect(html.classList.contains('scroll-auto')).toBe(true)
+      report('contacto', true)
+      browser.dispatchEvent(new browser.Event('pageshow'))
+      expect(html.classList.contains('scroll-auto')).toBe(true)
+      finishLoadingFonts()
+      await ready
+      expect(html.classList.contains('scroll-auto')).toBe(true)
+      await nextBrowserTask(browser)
+      expect(html.classList.contains('scroll-auto')).toBe(false)
+      expect(current()).toEqual(['contacto'])
+      expect(languageHref(browser, 'es')).toBe('/#contacto')
+      expect(languageHref(browser, 'en')).toBe('/en#contacto')
+      expect(browser.scrollY).toBe(position)
+      expect(browser.location.hash).toBe('#proyectos')
+      expect(browser.history.length).toBe(historyLength)
+    })
+
+    test(`keeps regular section links smooth after opening the home without a fragment at ${path}`, () => {
+      const { browser, run } = openTrackedPage(path, locale, false)
+      const html = browser.document.documentElement
+      expect(html.classList.contains('scroll-auto')).toBe(false)
+      run()
+      expect(html.classList.contains('scroll-auto')).toBe(false)
+
+      browser.location.hash = '#contacto'
+      browser.dispatchEvent(new browser.HashChangeEvent('hashchange'))
+      expect(html.classList.contains('scroll-auto')).toBe(false)
+    })
+
+    test(`leaves the language links at the top when the page cannot scroll at ${path}`, () => {
+      const { browser, run, current, report } = openTrackedPage(path, locale)
+      const { scroll } = simulatePageScroll(browser, 1080)
+      browser.innerHeight = 1080
+      run()
+      report('inicio', true)
+      scroll(0)
+      expect(current()).toEqual([])
+      expect(languageHref(browser, 'es')).toBe('/')
+      expect(languageHref(browser, 'en')).toBe('/en')
+    })
+
+    test(`updates both language links on scroll without changing the address at ${path}`, () => {
+      const { browser, run, report } = openTrackedPage(path, locale)
+      const historyLength = browser.history.length
+      expect(languageHref(browser, 'es')).toBe('/')
+      expect(languageHref(browser, 'en')).toBe('/en')
+
+      run()
+      report('inicio', true)
+      report('inicio', false)
+      report('contacto', true)
+      expect(languageHref(browser, 'es')).toBe('/#contacto')
+      expect(languageHref(browser, 'en')).toBe('/en#contacto')
+      expect(browser.location.hash).toBe('')
+      expect(browser.history.length).toBe(historyLength)
+
+      report('contacto', false)
+      report('inicio', true)
+      expect(languageHref(browser, 'es')).toBe('/')
+      expect(languageHref(browser, 'en')).toBe('/en')
+    })
+
+    test(`preserves an initial fragment until the page moves away from its section at ${path}`, () => {
+      const { browser, run, report } = openTrackedPage(
+        `${path}#proyectos`,
+        locale,
+      )
+      const historyLength = browser.history.length
+      run()
+      report('inicio', true)
+      expect(languageHref(browser, 'es')).toBe('/#proyectos')
+      expect(languageHref(browser, 'en')).toBe('/en#proyectos')
+
+      report('inicio', false)
+      report('experiencia', true)
+      expect(languageHref(browser, 'es')).toBe('/#proyectos')
+      expect(languageHref(browser, 'en')).toBe('/en#proyectos')
+      report('experiencia', false)
+      report('proyectos', true)
+      expect(languageHref(browser, 'es')).toBe('/#proyectos')
+      expect(languageHref(browser, 'en')).toBe('/en#proyectos')
+      report('proyectos', false)
+      report('contacto', true)
+      expect(languageHref(browser, 'es')).toBe('/#contacto')
+      expect(languageHref(browser, 'en')).toBe('/en#contacto')
+      expect(browser.location.hash).toBe('#proyectos')
+      expect(browser.history.length).toBe(historyLength)
+
+      report('contacto', false)
+      report('inicio', true)
+      expect(languageHref(browser, 'es')).toBe('/')
+      expect(languageHref(browser, 'en')).toBe('/en')
+    })
+
     test(`reveals a newly current link horizontally and preserves manual scroll and keyboard focus at ${path}`, () => {
       const { browser, run, current, report } = openTrackedPage(path, locale)
       const document = browser.document
@@ -2236,6 +2695,8 @@ describe('compiled section navigation', () => {
       nav.getBoundingClientRect = () => new browser.DOMRect(16, 0, width(), 44)
       firstLink.getBoundingClientRect = () =>
         new browser.DOMRect(16 - nav.scrollLeft, 0, 78, 44)
+      secondLink.getBoundingClientRect = () =>
+        new browser.DOMRect(190 - nav.scrollLeft, 0, 100, 44)
       lastLink.getBoundingClientRect = () =>
         new browser.DOMRect(395 - nav.scrollLeft, 0, 82, 44)
       const unexpectedScroll = () => {
@@ -2289,15 +2750,23 @@ describe('compiled section navigation', () => {
       expect(document.activeElement).toBe(main)
       expect(nav.scrollLeft).toBe(168)
 
-      // Leaving again preserves a manual position once the adjustment is done.
+      // Moving focus out of sight of the same active section defers its reveal.
       firstLink.focus()
+      expect(nav.scrollLeft).toBe(0)
+      expect(current()).toEqual(['contacto'])
+      main.focus()
+      settleFocus()
+      expect(nav.scrollLeft).toBe(168)
+
+      // Leaving again preserves a manual position once the adjustment is done.
+      secondLink.focus()
       nav.scrollLeft = 60
       main.focus()
       settleFocus()
       expect(nav.scrollLeft).toBe(60)
 
       // If the hero clears the current link, any pending reveal is discarded.
-      firstLink.focus()
+      secondLink.focus()
       report('proyectos', true)
       expect(current()).toEqual(['proyectos'])
       report('inicio', true)

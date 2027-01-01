@@ -37,6 +37,11 @@ const legalCss = readProjectFile('src/styles/legal-content.css')
 const caseStudy = readProjectFile('src/components/pages/CaseStudyPage.astro')
 
 describe('portfolio interface', () => {
+  test('includes the visible codes in language link names', () => {
+    expect(languageToggle).toContain("'ES, Español'")
+    expect(languageToggle).toContain("'EN, English'")
+  })
+
   test('provides a keyboard skip link with a focusable main target', () => {
     expect(pageShell).toMatch(/href=["']#main-content["']/)
     expect(pageShell).toMatch(

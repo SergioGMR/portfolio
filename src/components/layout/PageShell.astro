@@ -77,7 +77,9 @@ const footerLinks = [
           /
         </span>
         <span>UTC+0/+1</span>
-        <span aria-hidden="true">/</span>
+        <span class="hidden sm:inline" aria-hidden="true">
+          /
+        </span>
         <span class="text-foreground inline-flex items-center gap-2">
           <span
             class="bg-success inline-block h-2 w-2"
@@ -89,7 +91,8 @@ const footerLinks = [
     </div>
   </div>
 
-  <header class="bg-background border-border sticky top-0 z-50 border-b">
+  {/* Cancel the page's anchor offset when WebKit brings a header control into focus. */}
+  <header class="bg-background border-border sticky top-0 z-50 border-b [&_:is(a,button,select)]:scroll-mt-[-7rem] lg:[&_:is(a,button,select)]:scroll-mt-[-5.5rem]">
     <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 px-4 py-1 sm:px-6 lg:flex-nowrap lg:gap-x-8 lg:px-8">
       <a
         href={homeLink('#inicio')}
@@ -206,75 +209,52 @@ const footerLinks = [
         })
       }
 
-      // Marks the nav link of the section crossing the band 30% to 40% down
-      // the viewport. Not motion, so it also runs with reduced motion.
-      function trackSection() {
-        if (!('IntersectionObserver' in window)) return
+      function setupSectionNavigation() {
         var nav = document.querySelector('[data-section-nav]')
         if (!nav) return
-        var links = Array.from(nav.querySelectorAll('[data-section-link]'))
-        var targets = links.map(function (link) {
-          var id = (link.getAttribute('href') || '').split('#')[1]
-          return id ? document.getElementById(id) : null
-        })
-        var hero = document.getElementById('inicio')
-        if (!hero || targets.indexOf(null) !== -1) return
 
-        var inView = {}
         var current = null
         var revealPending = false
         var viewportWidth = window.innerWidth
 
-        function revealCurrentLink() {
-          revealPending = false
-          if (!current || nav.scrollWidth <= nav.clientWidth) return
+        function scrollDelta(link, endPadding) {
+          if (nav.scrollWidth <= nav.clientWidth) return 0
 
           var left = nav.getBoundingClientRect().left + nav.clientLeft
+          var right = left + nav.clientWidth - endPadding
+          var bounds = link.getBoundingClientRect()
+          if (bounds.left < left) return Math.floor(bounds.left - left)
+          if (bounds.right > right) return Math.ceil(bounds.right - right)
+          return 0
+        }
+
+        function revealCurrentLink() {
+          revealPending = false
+          if (!current) return
+
           // The end padding reserves the same space as the mobile fade.
           var padding =
             parseFloat(window.getComputedStyle(nav).paddingRight) || 0
-          var right = left + nav.clientWidth - padding
-          var bounds = current.getBoundingClientRect()
-          var delta = 0
-          if (bounds.left < left) {
-            delta = Math.floor(bounds.left - left)
-          } else if (bounds.right > right) {
-            delta = Math.ceil(bounds.right - right)
-          }
+          var delta = scrollDelta(current, padding)
           if (delta === 0) return
-
           revealPending = nav.contains(document.activeElement)
           if (!revealPending) nav.scrollLeft += delta
         }
 
-        var spy = new IntersectionObserver(
-          function (entries) {
-            entries.forEach(function (entry) {
-              inView[entry.target.id] = entry.isIntersecting
-            })
-            var next = current
-            if (inView[hero.id]) {
-              next = null
-            } else {
-              for (var index = 0; index < targets.length; index++) {
-                if (inView[targets[index].id]) {
-                  next = links[index]
-                  break
-                }
-              }
-            }
-            if (next === current) return
-            if (current) current.removeAttribute('aria-current')
-            current = next
-            if (current) current.setAttribute('aria-current', 'true')
-            revealCurrentLink()
-          },
-          { rootMargin: '-30% 0px -60% 0px' },
-        )
+        function revealFocusedLink(target) {
+          if (!(target instanceof Element)) return
+          if (!target.matches('[data-section-link]') || !nav.contains(target))
+            return
 
-        spy.observe(hero)
-        targets.forEach(function (target) {
-          spy.observe(target)
+          // :focus-visible removes the mask, leaving the full scrollport.
+          var delta = scrollDelta(target, 0)
+          if (delta === 0) return
+          nav.scrollLeft += delta
+          revealCurrentLink()
+        }
+
+        nav.addEventListener('focusin', function (event) {
+          revealFocusedLink(event.target)
         })
         nav.addEventListener('focusout', function (event) {
           if (!revealPending) return
@@ -285,14 +265,127 @@ const footerLinks = [
           })
         })
         window.addEventListener('resize', function () {
+          revealFocusedLink(document.activeElement)
           if (viewportWidth === window.innerWidth) return
           viewportWidth = window.innerWidth
           revealCurrentLink()
         })
+
+        // Mark the section crossing the band 30% to 40% down the viewport.
+        function trackSection() {
+          if (!('IntersectionObserver' in window)) return
+          var links = Array.from(nav.querySelectorAll('[data-section-link]'))
+          var targets = links.map(function (link) {
+            var id = (link.getAttribute('href') || '').split('#')[1]
+            return id ? document.getElementById(id) : null
+          })
+          var hero = document.getElementById('inicio')
+          if (!hero || !links.length || targets.indexOf(null) !== -1) return
+
+          var inView = {}
+          var readingLink = null
+          var lastLink = links[links.length - 1]
+          var scroller = document.scrollingElement
+          var scrollLimit = 0
+
+          function linkAtScrollPosition() {
+            // Scroll offsets can be fractional; scrollHeight and clientHeight
+            // have been rounded. A page that fits has no scrollable end.
+            var position = window.scrollY
+            if (scrollLimit > 0 && position > 0 && scrollLimit - position <= 1)
+              return lastLink
+            return readingLink
+          }
+
+          function setCurrentLink(next) {
+            if (next === current) return
+            if (current) current.removeAttribute('aria-current')
+            current = next
+            if (current) {
+              current.setAttribute('aria-current', 'true')
+              nav.setAttribute('data-section-tracked', '')
+            }
+            nav.dispatchEvent(new Event('sectionchange'))
+            revealCurrentLink()
+          }
+
+          function updateScrollLimit() {
+            scrollLimit = scroller
+              ? scroller.scrollHeight - scroller.clientHeight
+              : 0
+            setCurrentLink(linkAtScrollPosition())
+          }
+
+          function updateFromScroll() {
+            var next = linkAtScrollPosition()
+            if (next === current) return
+            // Recheck the cached end before overriding the reading band.
+            if (next === lastLink && readingLink !== lastLink)
+              updateScrollLimit()
+            else setCurrentLink(next)
+          }
+
+          var spy = new IntersectionObserver(
+            function (entries) {
+              entries.forEach(function (entry) {
+                inView[entry.target.id] = entry.isIntersecting
+              })
+              if (inView[hero.id]) {
+                readingLink = null
+              } else {
+                for (var index = 0; index < targets.length; index++) {
+                  if (inView[targets[index].id]) {
+                    readingLink = links[index]
+                    break
+                  }
+                }
+              }
+              updateScrollLimit()
+            },
+            { rootMargin: '-30% 0px -60% 0px' },
+          )
+
+          spy.observe(hero)
+          targets.forEach(function (target) {
+            spy.observe(target)
+          })
+
+          updateScrollLimit()
+          if (document.fonts) document.fonts.ready.then(updateScrollLimit)
+          window.addEventListener('resize', updateScrollLimit)
+          window.addEventListener('pageshow', updateScrollLimit)
+          document.addEventListener('scrollend', updateScrollLimit)
+          window.addEventListener('scroll', updateFromScroll, { passive: true })
+        }
+
+        trackSection()
+      }
+
+      var root = document.documentElement
+      if (
+        window.location.hash &&
+        document.getElementById('inicio') &&
+        !root.classList.contains('scroll-auto')
+      ) {
+        // Let the browser settle the initial fragment or restored position.
+        root.classList.add('scroll-auto')
+        window.addEventListener(
+          'pageshow',
+          function () {
+            var restoreScrollBehavior = function () {
+              window.setTimeout(function () {
+                root.classList.remove('scroll-auto')
+              }, 0)
+            }
+            if (document.fonts) document.fonts.ready.then(restoreScrollBehavior)
+            else restoreScrollBehavior()
+          },
+          { once: true },
+        )
       }
 
       reveal()
-      trackSection()
+      setupSectionNavigation()
     })()
   </script>
 </BasePage>
