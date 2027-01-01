@@ -26,6 +26,7 @@ import {
   PAGE_METADATA,
   createCaseStudyMetadata,
 } from '../src/lib/page-metadata'
+import { projectLead, updatedLabel } from '../src/lib/project-text'
 import { PROFESSIONAL_PROFILE } from '../src/lib/professional-profile'
 import {
   verifyContentSecurityPolicy,
@@ -162,7 +163,7 @@ function metadataFor(path: string) {
     : app
       ? PAGE_METADATA[app][language]
       : project
-        ? createCaseStudyMetadata(project)[language]
+        ? createCaseStudyMetadata(project, socialCard(path).url)[language]
         : null
   if (!entry) throw new Error(`Unknown fixture ${path}`)
   return entry
@@ -238,6 +239,12 @@ const cvAliasRedirects = (['es', 'en'] as const).map((locale) => ({
   status: 301,
 }))
 
+type FixtureProject = (typeof PROFESSIONAL_PROFILE.projects)[number]
+const caseLead = (project: FixtureProject, language: 'es' | 'en') =>
+  `<p data-case-lead>${projectLead(project, language)}</p>`
+const caseDate = (project: FixtureProject, language: 'es' | 'en') =>
+  `<time datetime="${project.updatedAt}" data-case-updated>${updatedLabel(project.updatedAt, language)}</time>`
+
 function routeFixture(path: string): string {
   const language = getLanguage(path)
   const isHome = path === '/' || path === '/en'
@@ -253,7 +260,7 @@ function routeFixture(path: string): string {
   const body = isHome
     ? `<h1>Sergio Morales Rodríguez</h1><p>${PROFESSIONAL_PROFILE.person.location[language]}</p><section data-lang-content="${language}"><p>${educationLine}</p><p>${language === 'es' ? 'Evidencia:' : 'Evidence:'}</p><a href="/sergio-morales-${language}.pdf">CV</a></section><a href="https://www.linkedin.com/in/sergiogmr/">LinkedIn</a><a href="https://github.com/sergiogmr">GitHub</a>${projectLinks(language)}`
     : project
-      ? `<h1>${project.title[language]}</h1>${['problem', 'responsibility', 'solution', 'result'].map((field) => `<p>${project[field as 'problem'][language]}</p>`).join('')}<ul>${project.tasks[language].map((task) => `<li>${task}</li>`).join('')}</ul>${project.technologies.join(' ')}<a href="${project.evidenceUrl}">Project</a>`
+      ? `<h1>${project.title[language]}</h1>${caseLead(project, language)}${caseDate(project, language)}${['problem', 'responsibility', 'solution', 'result'].map((field) => `<p>${project[field as 'problem'][language]}</p>`).join('')}<ul>${project.tasks[language].map((task) => `<li>${task}</li>`).join('')}</ul>${project.technologies.join(' ')}<a href="${project.evidenceUrl}">Project</a>`
       : `<h1>${app} terms</h1>`
   const url = new URL(path, SITE_URL).toString()
   return `<!doctype html><html lang="${language}"><head>${headPreamble}${cspMeta()}<title>${entry.title}</title><meta name="description" content="${entry.description}"><link rel="canonical" href="${url}"><meta property="og:type" content="website"><meta property="og:url" content="${url}"><meta property="og:title" content="${entry.title}"><meta property="og:description" content="${entry.description}"><meta property="og:image" content="${socialCard(path).url}">${extraHead(path)}<script type="application/ld+json">${JSON.stringify(entry.schema)}</script></head><body>${navigation(path)}${body}</body></html>`
@@ -515,6 +522,96 @@ describe('portfolio output verifier', () => {
     expect(result.exitCode).not.toBe(0)
     expect(result.output).toContain('case-study responsibility')
   })
+
+  const wattly = PROFESSIONAL_PROFILE.projects.find(
+    ({ id }) => id === 'wattly',
+  )!
+  for (const [name, path, rewrite, message] of [
+    [
+      'a description under 110 characters',
+      '/wattly/tos',
+      (html: string) =>
+        html.replace(
+          /<meta name="description" content="[^"]*">/,
+          `<meta name="description" content="${'a'.repeat(109)}">`,
+        ),
+      'description length: /wattly/tos',
+    ],
+    [
+      'a description over 160 characters',
+      '/en/projects/wattly',
+      (html: string) =>
+        html.replace(
+          /<meta name="description" content="[^"]*">/,
+          `<meta name="description" content="${'a'.repeat(161)}">`,
+        ),
+      'description length: /en/projects/wattly',
+    ],
+    [
+      'a case study without its visible lead',
+      '/proyectos/wattly',
+      (html: string) => html.replace(caseLead(wattly, 'es'), ''),
+      'case-study lead: /proyectos/wattly',
+    ],
+    [
+      'a visible lead that differs from the description',
+      '/proyectos/wattly',
+      (html: string) =>
+        html.replace(
+          caseLead(wattly, 'es'),
+          '<p data-case-lead>Wattly es otra cosa.</p>',
+        ),
+      'case-study lead: /proyectos/wattly',
+    ],
+    [
+      'a case study without its updated date',
+      '/en/projects/wattly',
+      (html: string) => html.replace(caseDate(wattly, 'en'), ''),
+      'case-study updated date: /en/projects/wattly',
+    ],
+    [
+      'an updated date that differs from the record',
+      '/en/projects/wattly',
+      (html: string) =>
+        html.replace(`datetime="${wattly.updatedAt}"`, 'datetime="2026-01-01"'),
+      'case-study updated date: /en/projects/wattly',
+    ],
+    [
+      'a visible date that differs from the record',
+      '/en/projects/wattly',
+      (html: string) =>
+        html.replace(
+          updatedLabel(wattly.updatedAt, 'en'),
+          'Updated January 1, 2026',
+        ),
+      'case-study updated date: /en/projects/wattly',
+    ],
+    [
+      'structured data whose image is not the declared card',
+      '/proyectos/wattly',
+      (html: string) =>
+        html.replace(
+          `"image":"${socialCard('/proyectos/wattly').url}"`,
+          `"image":"${SITE_URL}/og.jpg"`,
+        ),
+      'page structured data: /proyectos/wattly',
+    ],
+  ] as const) {
+    test(`rejects ${name}`, async () => {
+      const html = routeFixture(path)
+      const broken = rewrite(html)
+      expect(broken).not.toBe(html)
+      const result = await runVerifier(
+        validHtml,
+        validSitemap,
+        async (fixtureRoot) => {
+          await writeFile(join(fixtureRoot, 'dist', path, 'index.html'), broken)
+        },
+      )
+      expect(result.exitCode).not.toBe(0)
+      expect(result.output).toContain(message)
+    })
+  }
 
   test('rejects a case study that omits one of its concrete tasks', async () => {
     const project = PROFESSIONAL_PROFILE.projects.find(

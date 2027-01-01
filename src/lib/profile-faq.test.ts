@@ -41,11 +41,13 @@ const caseStudies = PROFESSIONAL_PROFILE.projects.filter(
   (project) => project.kind === 'case-study',
 )
 
-const joinNames = (language: (typeof languages)[number]) => {
-  const names = caseStudies.map((project) => project.title[language])
-  const last = names.pop()!
-  return `${names.join(', ')}${language === 'es' ? ' y' : ', and'} ${last}`
-}
+const statements = (language: (typeof languages)[number]) =>
+  caseStudies
+    .map(
+      (project) =>
+        `${project.title[language]} ${language === 'es' ? 'es' : 'is'} ${project.definition[language]}`,
+    )
+    .join('; ')
 
 describe('createProfileFaq', () => {
   for (const language of languages) {
@@ -182,8 +184,21 @@ describe('createProfileFaq', () => {
         )
         expect(faq[2]!.answer).toBe(
           language === 'es'
-            ? `Tiene casos de estudio documentados: ${joinNames(language)}.`
-            : `He has documented case studies: ${joinNames(language)}.`,
+            ? `Tiene 10 casos de estudio documentados. ${statements(language)}.`
+            : `He has 10 documented case studies. ${statements(language)}.`,
+        )
+      })
+
+      test('says what each project is, so the answer can be quoted', () => {
+        expect(faq[2]!.answer).toStartWith(
+          language === 'es'
+            ? 'Tiene 10 casos de estudio documentados. Rick y Mau es el sistema de pedidos de una hamburguesería de Arucas; Calima es un juego gratis de lógica y misterio para el navegador; '
+            : 'He has 10 documented case studies. Rick y Mau is the ordering system of a burger restaurant in Arucas; Calima is a free logic and mystery game for the browser, in Spanish; ',
+        )
+        expect(faq[2]!.answer).toEndWith(
+          language === 'es'
+            ? '; UploadIMG - Desktop es una app para la barra de menús de macOS.'
+            : '; UploadIMG - Desktop is an app for the macOS menu bar.',
         )
       })
 

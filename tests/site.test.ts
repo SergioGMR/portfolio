@@ -161,10 +161,6 @@ describe('production site discovery', () => {
       '/en/projects/rick-y-mau',
       '/proyectos/calima',
       '/en/projects/calima',
-    ] as const) {
-      expect(PAGE_LAST_MODIFIED[path]).toBe('2026-12-24')
-    }
-    for (const path of [
       '/proyectos/jauntjar',
       '/en/projects/jauntjar',
       '/proyectos/todo-lux',
@@ -182,7 +178,7 @@ describe('production site discovery', () => {
       '/proyectos/uploadimg-desktop',
       '/en/projects/uploadimg-desktop',
     ] as const) {
-      expect(PAGE_LAST_MODIFIED[path]).toBe('2026-11-14')
+      expect(PAGE_LAST_MODIFIED[path]).toBe('2026-12-24')
     }
     for (const path of [
       '/acezone/tos',

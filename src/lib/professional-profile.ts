@@ -32,6 +32,12 @@ export interface CaseStudyProject {
   readonly title: Localized<string>
   /** What the project is, as the SEO title states it ("Aplicación web con React"). */
   readonly titleFocus: Localized<string>
+  /**
+   * What the project is: a short lowercase noun phrase with its article ("un
+   * juego gratis de lógica y misterio para el navegador"), with no full stop.
+   * `project-text.ts` builds the visible sentences from it.
+   */
+  readonly definition: Localized<string>
   readonly summary: Localized<string>
   readonly tasks: Localized<readonly string[]>
   readonly problem: Localized<string>
@@ -42,6 +48,13 @@ export interface CaseStudyProject {
   readonly evidenceUrl: string
   readonly imageKey: string
   readonly experienceIds: readonly string[]
+  /** Set only for games: what the structured data states about a VideoGame. */
+  readonly game?: {
+    readonly platform: string
+    readonly playMode: 'SinglePlayer' | 'MultiPlayer'
+    /** The only language the game itself is in, whatever the page locale. */
+    readonly language: Locale
+  }
 }
 
 export type Project = CaseStudyProject
@@ -239,9 +252,13 @@ export const PROJECTS = [
     updatedAt: '2026-12-24',
     title: { es: 'Rick y Mau', en: 'Rick y Mau' },
     titleFocus: { es: 'Desarrollo con Laravel', en: 'Laravel development' },
+    definition: {
+      es: 'el sistema de pedidos de una hamburguesería de Arucas',
+      en: 'the ordering system of a burger restaurant in Arucas',
+    },
     summary: {
-      es: 'Pedidos online de una hamburguesería de Arucas, con TPV web, pantalla de cocina y backoffice en una sola aplicación Laravel.',
-      en: 'Online ordering for a burger restaurant in Arucas, with a web POS, a kitchen display, and a backoffice in a single Laravel application.',
+      es: 'Web, TPV, pantalla de cocina y backoffice en una sola aplicación Laravel.',
+      en: 'Website, POS, kitchen display, and backoffice in a single Laravel application.',
     },
     tasks: {
       es: [
@@ -300,9 +317,13 @@ export const PROJECTS = [
     updatedAt: '2026-12-24',
     title: { es: 'Calima', en: 'Calima' },
     titleFocus: { es: 'Juego web con Astro', en: 'Astro web game' },
+    definition: {
+      es: 'un juego gratis de lógica y misterio para el navegador',
+      en: 'a free logic and mystery game for the browser, in Spanish',
+    },
     summary: {
-      es: 'Juego gratis de lógica y misterio en el navegador: ocho casos, uno por isla canaria, que se resuelven razonando, sin adivinar.',
-      en: 'A free browser game of logic and mystery: eight cases, one for each Canary Island, solved by reasoning and never by guessing. In Spanish.',
+      es: 'Ocho casos, uno por isla canaria, que se resuelven razonando, sin adivinar.',
+      en: 'Eight cases, one for each Canary Island, solved by reasoning and never by guessing.',
     },
     tasks: {
       es: [
@@ -349,16 +370,21 @@ export const PROJECTS = [
     evidenceUrl: 'https://calima.sgmr.dev/',
     imageKey: 'calima',
     experienceIds: [],
+    game: { platform: 'Web browser', playMode: 'SinglePlayer', language: 'es' },
   },
   {
     id: 'jauntjar',
     kind: 'case-study',
-    updatedAt: '2026-11-14',
+    updatedAt: '2026-12-24',
     title: { es: 'JauntJar', en: 'JauntJar' },
     titleFocus: { es: 'Desarrollo con Laravel', en: 'Laravel development' },
+    definition: {
+      es: 'una aplicación privada de viajes',
+      en: 'a private travel app',
+    },
     summary: {
-      es: 'Aplicación privada de viajes con Laravel, creada junto a mi mujer, ingeniera de datos, para planificar destinos y valorar experiencias.',
-      en: 'A private Laravel travel app, built with my wife, a data engineer, to plan destinations and rate experiences.',
+      es: 'Planifica destinos y valora experiencias. Creada con Laravel junto a mi mujer, ingeniera de datos.',
+      en: 'Plan destinations and rate experiences. Built with Laravel together with my wife, a data engineer.',
     },
     tasks: {
       es: [
@@ -405,12 +431,16 @@ export const PROJECTS = [
   {
     id: 'todo-lux',
     kind: 'case-study',
-    updatedAt: '2026-11-14',
+    updatedAt: '2026-12-24',
     title: { es: 'Todo-Lux', en: 'Todo-Lux' },
     titleFocus: { es: 'Desarrollo con Laravel', en: 'Laravel development' },
+    definition: {
+      es: 'un buscador profesional de iluminación',
+      en: 'a professional search engine for lighting products',
+    },
     summary: {
-      es: 'Desarrollo con Laravel de BackOffice, importación BMCAT y backups, desde el análisis de requisitos hasta el frontend y los flujos de eventos y colas.',
-      en: 'Laravel development of BackOffice, BMCAT import, and backups, from requirements analysis to the frontend and event and queue flows.',
+      es: 'Desarrollo con Laravel del BackOffice, la importación BMCAT, los backups, el frontend y las colas.',
+      en: 'Laravel development of the BackOffice, BMCAT import, backups, frontend, and queues.',
     },
     tasks: getExperienceTasks('current-project'),
     problem: {
@@ -437,12 +467,16 @@ export const PROJECTS = [
   {
     id: 'basuraleza',
     kind: 'case-study',
-    updatedAt: '2026-11-14',
+    updatedAt: '2026-12-24',
     title: { es: 'Basuraleza', en: 'Basuraleza' },
     titleFocus: { es: 'Desarrollo con Laravel', en: 'Laravel development' },
+    definition: {
+      es: 'la aplicación del Proyecto LIBERA para caracterizar residuos',
+      en: 'the LIBERA project’s app for characterizing litter',
+    },
     summary: {
-      es: 'Desarrollo del backend y de las aplicaciones web y móvil para caracterizar residuos, con Laravel, Livewire y Quasar Framework.',
-      en: 'Development of backend, web, and mobile applications for waste characterization with Laravel, Livewire, and Quasar Framework.',
+      es: 'Backend, web y móvil desarrollados con Laravel, Livewire y Quasar Framework.',
+      en: 'Backend, web, and mobile applications built with Laravel, Livewire, and Quasar Framework.',
     },
     tasks: getExperienceTasks('freelance-2020'),
     problem: {
@@ -470,15 +504,19 @@ export const PROJECTS = [
   {
     id: 'wattly',
     kind: 'case-study',
-    updatedAt: '2026-11-14',
+    updatedAt: '2026-12-24',
     title: { es: 'Wattly', en: 'Wattly' },
     titleFocus: {
       es: 'Aplicación web con Astro',
       en: 'Astro web application',
     },
+    definition: {
+      es: 'una web del precio de la luz',
+      en: 'a website for electricity prices',
+    },
     summary: {
-      es: 'Compara los precios horarios de la electricidad en España y encuentra las horas más económicas para usar tus electrodomésticos.',
-      en: 'Compare hourly electricity prices in Spain and find the most economical times to use your appliances.',
+      es: 'Compara los precios de cada hora en España y encuentra las más baratas para usar tus electrodomésticos.',
+      en: 'Compare the price of every hour in Spain and find the cheapest ones to run your appliances.',
     },
     tasks: {
       es: [
@@ -529,9 +567,13 @@ export const PROJECTS = [
   {
     id: 'tvradar',
     kind: 'case-study',
-    updatedAt: '2026-11-14',
+    updatedAt: '2026-12-24',
     title: { es: 'TVRadar', en: 'TVRadar' },
     titleFocus: { es: 'Desarrollo con Laravel', en: 'Laravel development' },
+    definition: {
+      es: 'una aplicación web de seguimiento de series',
+      en: 'a web application for tracking TV series',
+    },
     summary: {
       es: 'Organiza tus series, estrenos, pendientes y sesiones familiares en un solo lugar.',
       en: 'Organize your series, premieres, watchlist, and family viewing in one place.',
@@ -591,15 +633,19 @@ export const PROJECTS = [
   {
     id: 'duellum',
     kind: 'case-study',
-    updatedAt: '2026-11-14',
+    updatedAt: '2026-12-24',
     title: { es: 'Duellum', en: 'Duellum' },
     titleFocus: {
       es: 'Aplicación web con React',
       en: 'React web application',
     },
+    definition: {
+      es: 'una aplicación web para decidir entre varias opciones',
+      en: 'a web application for choosing among several options',
+    },
     summary: {
-      es: 'Compara opciones por parejas, gestiona pases automáticos y guarda los resultados localmente en tu dispositivo.',
-      en: 'Compare options pair by pair, manage automatic byes, and save results locally on your device.',
+      es: 'Compáralas por parejas, con pases automáticos, y guarda los resultados en tu dispositivo.',
+      en: 'Compare them pair by pair, with automatic byes, and save the results on your device.',
     },
     tasks: {
       es: [
@@ -652,12 +698,16 @@ export const PROJECTS = [
   {
     id: 'uploadimg',
     kind: 'case-study',
-    updatedAt: '2026-11-14',
+    updatedAt: '2026-12-24',
     title: { es: 'Uploadimg', en: 'Uploadimg' },
     titleFocus: { es: 'Servicio web con Astro', en: 'Astro web service' },
+    definition: {
+      es: 'un servicio web para compartir imágenes',
+      en: 'a web service for sharing images',
+    },
     summary: {
-      es: 'Selecciona o pega una imagen, revisa la vista previa y súbela para compartir un enlace temporal de 24 horas.',
-      en: 'Select or paste an image, review the preview, and upload it to share a temporary 24-hour link.',
+      es: 'Pega o elige una imagen, revisa la vista previa y comparte un enlace temporal de 24 horas.',
+      en: 'Paste or choose an image, review the preview, and share a temporary 24-hour link.',
     },
     tasks: {
       es: [
@@ -709,15 +759,19 @@ export const PROJECTS = [
   {
     id: 'uploadimg-desktop',
     kind: 'case-study',
-    updatedAt: '2026-11-14',
+    updatedAt: '2026-12-24',
     title: { es: 'UploadIMG - Desktop', en: 'UploadIMG - Desktop' },
     titleFocus: {
       es: 'App para macOS',
       en: 'macOS app',
     },
+    definition: {
+      es: 'una app para la barra de menús de macOS',
+      en: 'an app for the macOS menu bar',
+    },
     summary: {
-      es: 'Desde la barra de menús de macOS (Apple Silicon), pega una imagen, revisa la vista previa y compártela con un enlace temporal de 24 horas.',
-      en: 'From the macOS menu bar (Apple Silicon), paste an image, review the preview, and share it with a temporary 24-hour link.',
+      es: 'Pega una imagen, revísala y compártela con un enlace temporal de 24 horas. Para Apple Silicon.',
+      en: 'Paste an image, review the preview, and share it with a 24-hour link. For Apple Silicon.',
     },
     tasks: {
       es: [

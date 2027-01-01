@@ -14,6 +14,7 @@ import {
   createCaseStudyMetadata,
   PERSON_ID,
 } from '../src/lib/page-metadata'
+import { projectLead, updatedLabel } from '../src/lib/project-text'
 import { PROFESSIONAL_PROFILE } from '../src/lib/professional-profile'
 
 // Independent acceptance boundary: changing the site's config must not silently
@@ -55,6 +56,8 @@ interface HtmlSnapshot extends HtmlDocumentStructure {
   localizedHrefs: Record<'es' | 'en', string[]>
   hrefs: string[]
   activeText: string
+  caseLeads: string[]
+  caseDates: { datetime: string; text: string }[]
   language: string
   h1Count: number
   headingLevels: number[]
@@ -347,6 +350,8 @@ async function createHtmlSnapshot(indexHtml: string): Promise<HtmlSnapshot> {
   }
   const hrefs: string[] = []
   const activeTextParts: string[] = []
+  const caseLeads: string[] = []
+  const caseDates: HtmlSnapshot['caseDates'] = []
 
   const ids: string[] = []
   let language = ''
@@ -563,6 +568,26 @@ async function createHtmlSnapshot(indexHtml: string): Promise<HtmlSnapshot> {
         }
       },
     })
+    .on('[data-case-lead]', {
+      element() {
+        if (inertDepth === 0) caseLeads.push('')
+      },
+      text(text) {
+        if (inertDepth === 0) caseLeads[caseLeads.length - 1] += text.text
+      },
+    })
+    .on('time[data-case-updated]', {
+      element(element) {
+        if (inertDepth === 0)
+          caseDates.push({
+            datetime: element.getAttribute('datetime') ?? '',
+            text: '',
+          })
+      },
+      text(text) {
+        if (inertDepth === 0) caseDates.at(-1)!.text += text.text
+      },
+    })
     .on('*[data-lang-content]', {
       element(element) {
         if (inertDepth > 0) {
@@ -648,6 +673,8 @@ async function createHtmlSnapshot(indexHtml: string): Promise<HtmlSnapshot> {
     localizedHrefs,
     hrefs,
     activeText: activeTextParts.join(''),
+    caseLeads,
+    caseDates,
   }
 }
 
@@ -793,6 +820,21 @@ export async function verifyHtmlOutput(
   }
 }
 
+// Search engines cut longer descriptions, and shorter ones say too little.
+const DESCRIPTION_LENGTH = { min: 110, max: 160 }
+
+function assertDescriptionLength(
+  descriptions: readonly string[],
+  path: string,
+): void {
+  const { min, max } = DESCRIPTION_LENGTH
+  for (const { length } of descriptions)
+    if (length < min || length > max)
+      throw new Error(
+        `description length: ${path} has ${length} characters, expected ${min} to ${max}`,
+      )
+}
+
 /** The outline starts at h1 and never descends more than one level at a time. */
 function assertHeadingOrder(levels: readonly number[], path: string): void {
   if (levels[0] !== undefined && levels[0] !== 1)
@@ -874,6 +916,7 @@ export async function verifyPageOutput(
         : null
   if (!metadata) throw new Error(`unknown indexable route: ${path}`)
   assertSingleValue(snapshot.titles, metadata.title, `page title: ${path}`)
+  assertDescriptionLength(snapshot.descriptionContents, path)
   assertSingleValue(
     snapshot.descriptionContents,
     metadata.description,
@@ -981,10 +1024,13 @@ export async function verifyPageOutput(
         `icon link: ${path} expected one <link rel="${rel}" href="${href}" sizes=${sizes} type=${type}>, got ${JSON.stringify(links)}`,
       )
   }
+  // The project image is the social card the page declares, checked above.
+  const schema = project
+    ? createCaseStudyMetadata(project, card.url)[language].schema
+    : metadata.schema
   if (
     snapshot.structuredData.length !== 1 ||
-    JSON.stringify(snapshot.structuredData[0]) !==
-      JSON.stringify(metadata.schema)
+    JSON.stringify(snapshot.structuredData[0]) !== JSON.stringify(schema)
   )
     throw new Error(`page structured data: ${path}`)
   const structured = snapshot.structuredData[0] as StructuredData
@@ -1037,6 +1083,19 @@ export async function verifyPageOutput(
       assertIncludes(text, task, `case-study task: ${path}`)
     for (const technology of project.technologies)
       assertIncludes(text, technology, `case-study technology: ${path}`)
+    // Exactly one visible lead, equal to the meta description.
+    assertSingleValue(
+      snapshot.caseLeads.map((lead) => lead.replace(/\s+/g, ' ').trim()),
+      projectLead(project, language),
+      `case-study lead: ${path}`,
+    )
+    assertSingleValue(
+      snapshot.caseDates.map(
+        (date) => `${date.datetime} ${date.text.replace(/\s+/g, ' ').trim()}`,
+      ),
+      `${project.updatedAt} ${updatedLabel(project.updatedAt, language)}`,
+      `case-study updated date: ${path}`,
+    )
     if (!snapshot.hrefs.includes(project.evidenceUrl))
       throw new Error(`project website link: ${path}`)
   }

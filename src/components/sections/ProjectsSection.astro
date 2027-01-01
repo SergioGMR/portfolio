@@ -3,6 +3,7 @@ import { getAlternatePaths, getLanguage } from '@/lib/site'
 import LangText from '@/components/LangText.astro'
 import { Image } from 'astro:assets'
 import { PROFESSIONAL_PROFILE } from '@/lib/professional-profile'
+import { projectRowText } from '@/lib/project-text'
 
 import todoLuxImg from '@/assets/experience/todo-lux.avif'
 import basuralezaImg from '@/assets/experience/basuraleza.avif'
@@ -81,7 +82,10 @@ const locale = getLanguage(Astro.url.pathname)
 
           <div class="col-start-1 row-start-2 min-w-0 lg:col-start-3 lg:row-start-1">
             <p class="text-foreground/85 line-clamp-3 text-[0.9375rem] leading-[1.45] sm:line-clamp-none sm:text-base sm:leading-normal">
-              <LangText es={project.summary.es} en={project.summary.en} />
+              <LangText
+                es={projectRowText(project, 'es')}
+                en={projectRowText(project, 'en')}
+              />
             </p>
             <p class="text-muted-foreground mt-1.5 font-mono text-xs sm:mt-2 sm:text-[0.8125rem]">
               {project.technologies.slice(0, 4).join('\u00a0· ')}

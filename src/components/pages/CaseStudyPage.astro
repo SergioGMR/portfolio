@@ -4,6 +4,7 @@ import PageShell from '@/components/layout/PageShell.astro'
 import LangText from '@/components/LangText.astro'
 import { Image, getImage } from 'astro:assets'
 import { createCaseStudyMetadata } from '@/lib/page-metadata'
+import { projectLead, updatedLabel } from '@/lib/project-text'
 import { getAlternatePaths, getLanguage, SITE_URL } from '@/lib/site'
 import { PROFESSIONAL_PROFILE } from '@/lib/professional-profile'
 import jauntjarImg from '@/assets/experience/jauntjar.avif'
@@ -69,7 +70,8 @@ const card = await getImage({
   fit: 'cover',
   quality: 80,
 })
-const metadata = createCaseStudyMetadata(project)
+const cardUrl = new URL(card.src, SITE_URL)
+const metadata = createCaseStudyMetadata(project, cardUrl.href)
 const projects = PROFESSIONAL_PROFILE.projects
 const position = projects.findIndex(({ id }) => id === project.id)
 const total = projects.length
@@ -98,7 +100,7 @@ const sections = [
 
 <PageShell
   localizedMetadata={metadata}
-  ogImage={new URL(card.src, SITE_URL)}
+  ogImage={cardUrl}
   ogImageType="image/webp"
   ogImageWidth={CARD.width}
   ogImageHeight={CARD.height}
@@ -128,19 +130,32 @@ const sections = [
     </div>
 
     <div class="mt-8 grid min-w-0 gap-x-8 gap-y-4 sm:mt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-      <div class="text-muted-foreground font-mono text-xs leading-relaxed sm:text-[0.8125rem]">
-        <p>
-          <LangText
-            es="Por Sergio Morales Rodríguez"
-            en="By Sergio Morales Rodríguez"
-          />
+      <div class="min-w-0">
+        <p
+          data-case-lead
+          class="text-foreground text-base leading-relaxed sm:text-lg"
+        >
+          {projectLead(project, locale)}
         </p>
-        <p data-case-position class="mt-1">
-          <LangText
-            es={`Proyecto ${pad(position + 1)} de ${pad(total)}`}
-            en={`Project ${pad(position + 1)} of ${pad(total)}`}
-          />
-        </p>
+        <div class="text-muted-foreground mt-4 font-mono text-xs leading-relaxed sm:text-[0.8125rem]">
+          <p>
+            <LangText
+              es="Por Sergio Morales Rodríguez"
+              en="By Sergio Morales Rodríguez"
+            />
+          </p>
+          <p data-case-position class="mt-1">
+            <LangText
+              es={`Proyecto ${pad(position + 1)} de ${pad(total)}`}
+              en={`Project ${pad(position + 1)} of ${pad(total)}`}
+            />
+          </p>
+          <p class="mt-1">
+            <time datetime={project.updatedAt} data-case-updated>
+              {updatedLabel(project.updatedAt, locale)}
+            </time>
+          </p>
+        </div>
       </div>
       <Image
         src={image}

@@ -1,7 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { PROFESSIONAL_PROFILE } from '../src/lib/professional-profile'
-import { PAGE_LAST_MODIFIED, getAlternatePaths } from '../src/lib/site'
+import { projectLead } from '../src/lib/project-text'
+import {
+  INDEXABLE_PATHS,
+  PAGE_LAST_MODIFIED,
+  getAlternatePaths,
+} from '../src/lib/site'
 import {
   PAGE_METADATA,
   PERSON_ID,
@@ -315,3 +320,119 @@ describe('visible case-study breadcrumb identity', () => {
     }
   })
 })
+
+describe('case-study answer text and project entity', () => {
+  const byId = (id: string) => caseStudies.find((project) => project.id === id)!
+  const image = 'https://sgmr.dev/_astro/card.test1234.webp'
+  const entity = (id: string, language: 'es' | 'en', card?: string) =>
+    createCaseStudyMetadata(byId(id), card)[language].schema!
+      .mainEntity as Record<string, unknown>
+
+  test('describes each page with exactly its visible lead', () => {
+    expect(createCaseStudyMetadata(byId('calima')).es.description).toBe(
+      'Calima es un juego gratis de lógica y misterio para el navegador. Ocho casos, uno por isla canaria, que se resuelven razonando, sin adivinar.',
+    )
+    expect(createCaseStudyMetadata(byId('wattly')).en.description).toBe(
+      'Wattly is a website for electricity prices. Compare the price of every hour in Spain and find the cheapest ones to run your appliances.',
+    )
+    for (const project of caseStudies) {
+      for (const language of languages) {
+        const { description, schema } =
+          createCaseStudyMetadata(project)[language]
+        expect(description).toBe(projectLead(project, language))
+        expect(schema!.description).toBe(description)
+      }
+    }
+  })
+
+  test('names the public project with its page identity, card and technologies', () => {
+    expect(entity('wattly', 'es', image)).toEqual({
+      '@type': 'CreativeWork',
+      '@id': 'https://sgmr.dev/proyectos/wattly#project',
+      name: 'Wattly',
+      description: projectLead(byId('wattly'), 'es'),
+      inLanguage: 'es',
+      creator: { '@id': PERSON_ID },
+      url: byId('wattly').evidenceUrl,
+      image,
+      keywords: byId('wattly').technologies,
+    })
+    expect(entity('wattly', 'en', image)).toMatchObject({
+      '@id': 'https://sgmr.dev/en/projects/wattly#project',
+      inLanguage: 'en',
+    })
+  })
+
+  test('describes Calima as a Spanish browser video game in both locales', () => {
+    for (const language of languages) {
+      expect(entity('calima', language, image)).toMatchObject({
+        '@type': 'VideoGame',
+        gamePlatform: 'Web browser',
+        playMode: 'https://schema.org/SinglePlayer',
+        inLanguage: 'es',
+        url: 'https://calima.sgmr.dev/',
+      })
+    }
+    for (const project of caseStudies.filter(({ id }) => id !== 'calima')) {
+      const mainEntity = entity(project.id, 'en')
+      expect(mainEntity['@type']).toBe('CreativeWork')
+      expect(mainEntity).not.toHaveProperty('gamePlatform')
+      expect(mainEntity).not.toHaveProperty('playMode')
+    }
+  })
+
+  test('leaves the image out when none is given', () => {
+    for (const project of caseStudies)
+      expect(entity(project.id, 'es')).not.toHaveProperty('image')
+  })
+
+  test('keeps one schema object per page, with no graph, ratings or offers', () => {
+    for (const project of caseStudies) {
+      for (const language of languages) {
+        const schema = JSON.stringify(
+          createCaseStudyMetadata(project, image)[language].schema,
+        )
+        expect(schema).not.toMatch(
+          /"@graph"|SoftwareApplication|aggregateRating|"review"|"offers"|FAQPage/,
+        )
+      }
+    }
+  })
+})
+
+describe('page descriptions', () => {
+  test('say what each terms page covers', () => {
+    for (const language of languages) {
+      for (const app of ['acezone', 'wattly'] as const) {
+        const { description, schema } = PAGE_METADATA[app][language]
+        expect(description).toBe(TERMS_DESCRIPTIONS[app][language])
+        expect(schema!.description).toBe(description)
+      }
+    }
+  })
+
+  test('stay between 110 and 160 characters on every indexable page', () => {
+    const entries = [
+      ...Object.values(PAGE_METADATA).flatMap(Object.values),
+      ...caseStudies.flatMap((project) =>
+        Object.values(createCaseStudyMetadata(project)),
+      ),
+    ]
+    expect(entries).toHaveLength(INDEXABLE_PATHS.length)
+    for (const { description } of entries) {
+      expect(description.length, description).toBeGreaterThanOrEqual(110)
+      expect(description.length, description).toBeLessThanOrEqual(160)
+    }
+  })
+})
+
+const TERMS_DESCRIPTIONS = {
+  acezone: {
+    es: 'Términos de Servicio de AceZone, una aplicación que organiza y abre enlaces externos de streaming: uso, contenido de terceros, privacidad y contacto.',
+    en: 'Terms of Service for AceZone, an app that organizes and opens external streaming links: use, third-party content, privacy, and contact.',
+  },
+  wattly: {
+    es: 'Términos de Servicio de Wattly, una aplicación que muestra el precio de la luz por horas en España: fuente de datos, alertas, privacidad, límites y contacto.',
+    en: 'Terms of Service for Wattly, an app that shows hourly electricity prices in Spain: data source, price alerts, privacy, limits, and contact.',
+  },
+}

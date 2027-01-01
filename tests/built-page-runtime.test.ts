@@ -608,46 +608,52 @@ describe('compiled portfolio content and contact choices', () => {
     })
   }
 
-  for (const [id, locale, summary, detail, outcome] of [
+  for (const [id, locale, definition, summary, detail, outcome] of [
     [
       'jauntjar',
       'es',
-      'Aplicación privada de viajes con Laravel, creada junto a mi mujer, ingeniera de datos, para planificar destinos y valorar experiencias.',
+      'una aplicación privada de viajes',
+      'Planifica destinos y valora experiencias. Creada con Laravel junto a mi mujer, ingeniera de datos.',
       'Modelado de la información y gestión de destinos',
       'Registro de lugares visitados, planificación de destinos futuros y valoraciones, con mapas y estadísticas de nuestros viajes.',
     ],
     [
       'jauntjar',
       'en',
-      'A private Laravel travel app, built with my wife, a data engineer, to plan destinations and rate experiences.',
+      'a private travel app',
+      'Plan destinations and rate experiences. Built with Laravel together with my wife, a data engineer.',
       'Information modeling and destination management',
       'Visited-place records, future destination planning, and ratings, with maps and statistics for our travels.',
     ],
     [
       'todo-lux',
       'es',
-      'Desarrollo con Laravel de BackOffice, importación BMCAT y backups, desde el análisis de requisitos hasta el frontend y los flujos de eventos y colas.',
+      'un buscador profesional de iluminación',
+      'Desarrollo con Laravel del BackOffice, la importación BMCAT, los backups, el frontend y las colas.',
       'Diseño del sistema de importación de archivos BMCAT',
       'BackOffice y sistema de backups implementados; importación BMCAT, frontend y lógica de eventos y colas desarrollados.',
     ],
     [
       'todo-lux',
       'en',
-      'Laravel development of BackOffice, BMCAT import, and backups, from requirements analysis to the frontend and event and queue flows.',
+      'a professional search engine for lighting products',
+      'Laravel development of the BackOffice, BMCAT import, backups, frontend, and queues.',
       'Design of the BMCAT file import system',
       'BackOffice and backup system implemented; BMCAT import, frontend, and event and queue logic developed.',
     ],
     [
       'basuraleza',
       'es',
-      'Desarrollo del backend y de las aplicaciones web y móvil para caracterizar residuos, con Laravel, Livewire y Quasar Framework.',
+      'la aplicación del Proyecto LIBERA para caracterizar residuos',
+      'Backend, web y móvil desarrollados con Laravel, Livewire y Quasar Framework.',
       'Desarrollo de la aplicación móvil con Quasar Framework',
       'Backend desarrollado con Laravel y aplicaciones web y móvil desarrolladas para la caracterización de residuos.',
     ],
     [
       'basuraleza',
       'en',
-      'Development of backend, web, and mobile applications for waste characterization with Laravel, Livewire, and Quasar Framework.',
+      'the LIBERA project’s app for characterizing litter',
+      'Backend, web, and mobile applications built with Laravel, Livewire, and Quasar Framework.',
       'Mobile application development with Quasar Framework',
       'Laravel backend and web and mobile applications developed for waste characterization.',
     ],
@@ -668,6 +674,7 @@ describe('compiled portfolio content and contact choices', () => {
           [
             project.id,
             locale,
+            project.definition[locale],
             project.summary[locale],
             project.tasks[locale][0]!,
             project.result[locale],
@@ -682,10 +689,11 @@ describe('compiled portfolio content and contact choices', () => {
       const row = homepage.document.querySelector(
         `#proyectos a[href="${path}"]`,
       )
-      // A row is the summary and a plain-text line of at most four technologies.
+      // A row is the definition and summary, then a plain-text line of at most
+      // four technologies.
       expect(row?.querySelectorAll('p').length).toBe(2)
       expect(normalize(row?.querySelectorAll('p')[0]?.textContent)).toBe(
-        summary,
+        `${definition.charAt(0).toUpperCase()}${definition.slice(1)}. ${summary}`,
       )
       const project = PROFESSIONAL_PROFILE.projects.find(
         (candidate) => candidate.id === id,
@@ -706,15 +714,73 @@ describe('compiled portfolio content and contact choices', () => {
         3,
       )
       expect(title).toContain(project.titleFocus[locale])
-      expect(description).toContain(summary)
-      expect(description).toContain(
-        casePage.document.querySelector('h1')?.textContent ?? 'missing title',
-      )
+      const heading =
+        casePage.document.querySelector('h1')?.textContent?.trim() ??
+        'missing title'
+      const lead = `${heading} ${locale === 'es' ? 'es' : 'is'} ${definition}. ${summary}`
+      expect(description).toBe(lead)
+      const leads = casePage.document.querySelectorAll('[data-case-lead]')
+      expect(leads.length).toBe(1)
+      expect(leads[0]!.tagName).toBe('P')
+      expect(normalize(leads[0]!.textContent)).toBe(lead)
       expect(
         article?.querySelector('a[target="_blank"]')?.getAttribute('href'),
       ).toBe(project.evidenceUrl)
       for (const technology of project.technologies)
         expect(normalize(article?.textContent)).toContain(technology)
+    })
+  }
+})
+
+describe('compiled case-study answer and date', () => {
+  const normalize = (text: string | undefined | null) =>
+    text?.replace(/\s+/g, ' ').trim()
+  for (const [locale, prefix, label] of [
+    ['es', '/proyectos', 'Actualizado el 24 de diciembre de 2026'],
+    ['en', '/en/projects', 'Updated December 24, 2026'],
+  ] as const) {
+    test(`puts the lead and the updated date after the h1 in ${locale}`, () => {
+      for (const id of caseStudyIds) {
+        const { browser, schema } = openBuiltPage(`${prefix}/${id}`, locale)
+        const document = browser.document
+        const dates = document.querySelectorAll('time[data-case-updated]')
+        expect(dates.length).toBe(1)
+        expect(dates[0]!.getAttribute('datetime')).toBe('2026-12-24')
+        expect(normalize(dates[0]!.textContent)).toBe(label)
+        // Document order: h1, lead, then the author block with the date.
+        const order = Array.from(
+          document.querySelectorAll(
+            'main article h1, [data-case-lead], [data-case-position], [data-case-updated]',
+          ),
+          (element) =>
+            element.tagName === 'H1'
+              ? 'h1'
+              : element
+                  .getAttributeNames()
+                  .find((name) => /^data-case-/.test(name)),
+        )
+        expect(order).toEqual([
+          'h1',
+          'data-case-lead',
+          'data-case-position',
+          'data-case-updated',
+        ])
+        // The structured image is the social card the head declares.
+        const data = JSON.parse(schema!)
+        expect(data.mainEntity.image).toBe(
+          document
+            .querySelector('meta[property="og:image"]')
+            ?.getAttribute('content'),
+        )
+        expect(data.mainEntity['@type']).toBe(
+          id === 'calima' ? 'VideoGame' : 'CreativeWork',
+        )
+        expect(data['@graph']).toBeUndefined()
+        expect(
+          document.querySelectorAll('script[type="application/ld+json"]')
+            .length,
+        ).toBe(1)
+      }
     })
   }
 })

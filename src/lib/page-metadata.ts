@@ -1,6 +1,7 @@
 import type { Language, LanguageMetadata } from './language-client'
 import type { CaseStudyProject } from './professional-profile'
 import { PROFESSIONAL_PROFILE } from './professional-profile'
+import { projectLead } from './project-text'
 import {
   DEVELOPS,
   EXPERIENCE,
@@ -86,16 +87,17 @@ function pageSchema(
   }
 }
 
-function createTermsMetadata(app: string, path: string): LanguageMetadata {
+function createTermsMetadata(
+  app: string,
+  path: string,
+  descriptions: Record<Language, string>,
+): LanguageMetadata {
   const entry = (language: Language) => {
     const title =
       language === 'es'
         ? `Términos de Servicio — ${app}`
         : `Terms of Service — ${app}`
-    const description =
-      language === 'es'
-        ? `Términos de Servicio de la aplicación ${app}.`
-        : `Terms of Service for the ${app} application.`
+    const description = descriptions[language]
     return {
       title,
       description,
@@ -142,16 +144,55 @@ const homeEntry = (language: Language) => {
 
 export const PAGE_METADATA = {
   home: { es: homeEntry('es'), en: homeEntry('en') },
-  acezone: createTermsMetadata('AceZone', '/acezone/tos'),
-  wattly: createTermsMetadata('Wattly', '/wattly/tos'),
+  acezone: createTermsMetadata('AceZone', '/acezone/tos', {
+    es: 'Términos de Servicio de AceZone, una aplicación que organiza y abre enlaces externos de streaming: uso, contenido de terceros, privacidad y contacto.',
+    en: 'Terms of Service for AceZone, an app that organizes and opens external streaming links: use, third-party content, privacy, and contact.',
+  }),
+  wattly: createTermsMetadata('Wattly', '/wattly/tos', {
+    es: 'Términos de Servicio de Wattly, una aplicación que muestra el precio de la luz por horas en España: fuente de datos, alertas, privacidad, límites y contacto.',
+    en: 'Terms of Service for Wattly, an app that shows hourly electricity prices in Spain: data source, price alerts, privacy, limits, and contact.',
+  }),
 } satisfies Record<string, LanguageMetadata>
+
+/**
+ * The project itself, apart from the page about it. `image` is the absolute URL
+ * of the page's social card, which only the build knows.
+ */
+function projectEntity(
+  project: CaseStudyProject,
+  language: Language,
+  pageUrl: string,
+  image?: string,
+) {
+  const { game } = project
+  return {
+    '@type': game ? 'VideoGame' : 'CreativeWork',
+    '@id': `${pageUrl}#project`,
+    name: project.title[language],
+    description: projectLead(project, language),
+    inLanguage: game?.language ?? language,
+    creator: { '@id': PERSON_ID },
+    url: project.evidenceUrl,
+    ...(image && { image }),
+    keywords: project.technologies,
+    ...(game && {
+      gamePlatform: game.platform,
+      playMode: `https://schema.org/${game.playMode}`,
+    }),
+  }
+}
 
 export function createCaseStudyMetadata(
   project: CaseStudyProject,
+  image?: string,
 ): LanguageMetadata {
   const entry = (language: Language) => {
     const title = `${project.title[language]} — ${project.titleFocus[language]} | Sergio Morales Rodríguez`
-    const description = `${project.title[language]}: ${project.summary[language]}`
+    const description = projectLead(project, language)
+    const pageUrl = new URL(
+      getAlternatePaths(`/proyectos/${project.id}`)[language],
+      SITE_URL,
+    ).toString()
     return {
       title,
       description,
@@ -180,24 +221,11 @@ export function createCaseStudyMetadata(
               '@type': 'ListItem',
               position: 2,
               name: project.title[language],
-              item: new URL(
-                getAlternatePaths(`/proyectos/${project.id}`)[language],
-                SITE_URL,
-              ).toString(),
+              item: pageUrl,
             },
           ],
         },
-        mainEntity: {
-          '@type': 'CreativeWork',
-          name: project.title[language],
-          description: project.solution[language],
-          inLanguage: language,
-          creator: { '@id': PERSON_ID },
-          url: new URL(
-            getAlternatePaths(`/proyectos/${project.id}`)[language],
-            SITE_URL,
-          ).toString(),
-        },
+        mainEntity: projectEntity(project, language, pageUrl, image),
       },
     }
   }
