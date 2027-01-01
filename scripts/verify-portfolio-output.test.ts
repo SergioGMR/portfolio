@@ -99,7 +99,9 @@ const themeScript = 'document.documentElement.classList.add("dark")'
 const isCaseStudyPath = (path: string) =>
   /^\/(?:en\/projects|proyectos)\//.test(path)
 const WEBP_CARD = { width: 1200, height: 630 } as const
-// Case studies point at an emitted WebP; every other page keeps og.jpg.
+// Case studies point at an emitted WebP; every other page at its language's JPEG.
+const homeCard = (path: string) =>
+  getLanguage(path) === 'es' ? 'og.jpg' : 'og-en.jpg'
 const socialCard = (path: string) =>
   isCaseStudyPath(path)
     ? {
@@ -108,7 +110,7 @@ const socialCard = (path: string) =>
         ...WEBP_CARD,
       }
     : {
-        url: `${SITE_URL}/og.jpg`,
+        url: `${SITE_URL}/${homeCard(path)}`,
         type: 'image/jpeg',
         width: 1200,
         height: 630,
@@ -378,10 +380,11 @@ async function runVerifier(
     join(fixtureRoot, 'dist', '404.html'),
     `<!doctype html><html lang="en"><head>${headPreamble}${cspMeta()}<title>Not Found</title><meta name="robots" content="noindex, follow"></head><body><h1>Not Found</h1></body></html>`,
   )
-  await copyFile(
-    new URL('../public/og.jpg', import.meta.url),
-    join(fixtureRoot, 'dist', 'og.jpg'),
-  )
+  for (const card of ['og.jpg', 'og-en.jpg'])
+    await copyFile(
+      new URL(`../public/${card}`, import.meta.url),
+      join(fixtureRoot, 'dist', card),
+    )
   for (const asset of [
     'favicon.ico',
     'favicon-96x96.png',
@@ -761,6 +764,73 @@ describe('portfolio output verifier', () => {
     )
     expect(result.exitCode).not.toBe(0)
     expect(result.output).toContain('social card')
+  })
+
+  test.each(['/en', '/en/acezone/tos', '/en/wattly/tos'])(
+    'rejects the Spanish card on the English page %s',
+    async (path) => {
+      const result = await runVerifier(
+        validHtml,
+        validSitemap,
+        rewriteRoute(path, (html) =>
+          html.replaceAll(`${SITE_URL}/og-en.jpg`, `${SITE_URL}/og.jpg`),
+        ),
+      )
+      expect(result.exitCode).not.toBe(0)
+      expect(result.output).toContain(`og:image: ${path}`)
+    },
+  )
+
+  test.each(['og.jpg', 'og-en.jpg'])(
+    'rejects a build without %s',
+    async (card) => {
+      const result = await runVerifier(
+        validHtml,
+        validSitemap,
+        async (fixtureRoot) => {
+          await rm(join(fixtureRoot, 'dist', card))
+        },
+      )
+      expect(result.exitCode).not.toBe(0)
+      expect(result.output).toContain(card)
+    },
+  )
+
+  test.each(['og.jpg', 'og-en.jpg'])(
+    'rejects %s when the emitted file is not 1200x630',
+    async (card) => {
+      const small = await sharp({
+        create: {
+          width: 900,
+          height: 480,
+          channels: 3,
+          background: '#223344',
+        },
+      })
+        .jpeg()
+        .toBuffer()
+      const result = await runVerifier(
+        validHtml,
+        validSitemap,
+        async (fixtureRoot) => {
+          await writeFile(join(fixtureRoot, 'dist', card), small)
+        },
+      )
+      expect(result.exitCode).not.toBe(0)
+      expect(result.output).toContain('social card dimensions')
+    },
+  )
+
+  test('rejects a home card that is not a JPEG', async () => {
+    const result = await runVerifier(
+      validHtml,
+      validSitemap,
+      async (fixtureRoot) => {
+        await writeFile(join(fixtureRoot, 'dist', 'og-en.jpg'), 'not a jpeg')
+      },
+    )
+    expect(result.exitCode).not.toBe(0)
+    expect(result.output).toContain('not a valid JPEG')
   })
 
   test('accepts a well-formed heading outline on the home page', async () => {

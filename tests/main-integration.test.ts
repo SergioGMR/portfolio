@@ -80,13 +80,9 @@ describe('main integration project case studies', () => {
     ]) {
       expect(source).toContain(`@/assets/projects/${asset}`)
     }
-    for (const id of [
-      'wattly',
-      'tvradar',
-      'duellum',
-      'uploadimg',
-      'uploadimg-desktop',
-    ])
-      expect(source).toContain(`@/assets/social/${id}.png`)
+    // Social cards are picked up by project id: no hand-made map to forget.
+    expect(source).toContain('import.meta.glob<ImageMetadata>(')
+    expect(source).toContain("'../../assets/social/*.png'")
+    expect(source).not.toMatch(/from '@\/assets\/social\//)
   })
 })

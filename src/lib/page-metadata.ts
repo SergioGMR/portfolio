@@ -87,6 +87,12 @@ function pageSchema(
   }
 }
 
+/** What the home card shows; the home and terms pages share it. */
+const HOME_CARD_ALT: Record<Language, string> = {
+  es: `${PROFESSIONAL_PROFILE.person.name}, Tech Lead Full Stack. Arquitectura y desarrollo web con Laravel.`,
+  en: `${PROFESSIONAL_PROFILE.person.name}, Full Stack Tech Lead. Web architecture and development with Laravel.`,
+}
+
 function createTermsMetadata(
   app: string,
   path: string,
@@ -101,7 +107,7 @@ function createTermsMetadata(
     return {
       title,
       description,
-      imageAlt: title,
+      imageAlt: HOME_CARD_ALT[language],
       schema: pageSchema('WebPage', path, language, title, description),
     }
   }
@@ -120,10 +126,7 @@ const homeEntry = (language: Language) => {
   return {
     title,
     description,
-    imageAlt:
-      language === 'es'
-        ? 'Presentación del portfolio de Sergio Morales Rodríguez'
-        : 'Sergio Morales Rodríguez portfolio preview',
+    imageAlt: HOME_CARD_ALT[language],
     schema: {
       ...pageSchema('ProfilePage', '/', language, title, description, {
         '@id': PERSON_ID,
@@ -198,8 +201,8 @@ export function createCaseStudyMetadata(
       description,
       imageAlt:
         language === 'es'
-          ? `Captura de la interfaz de ${project.title.es}`
-          : `${project.title.en} interface screenshot`,
+          ? `${project.title.es}, proyecto de ${PROFESSIONAL_PROFILE.person.name}, con una captura de su interfaz`
+          : `${project.title.en}, a project by ${PROFESSIONAL_PROFILE.person.name}, with a screenshot of its interface`,
       schema: {
         ...pageSchema(
           'WebPage',

@@ -168,6 +168,55 @@ function readPngSize(bytes: Buffer, label: string) {
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) }
 }
 
+const HOME_CARDS = { es: 'og.jpg', en: 'og-en.jpg' } as const
+
+/** Size from the first start-of-frame segment of a complete JPEG. */
+function readJpegSize(bytes: Buffer, label: string) {
+  const invalid = () => new Error(`${label}: not a valid JPEG`)
+  if (
+    bytes.byteLength < 4 ||
+    bytes.readUInt16BE(0) !== 0xffd8 ||
+    bytes.readUInt16BE(bytes.byteLength - 2) !== 0xffd9
+  )
+    throw invalid()
+  let offset = 2
+  while (offset + 9 <= bytes.byteLength) {
+    if (bytes[offset] !== 0xff) throw invalid()
+    const marker = bytes[offset + 1]!
+    // SOF0 to SOF15, except the tables that share the range (DHT, JPG, DAC).
+    if (
+      marker >= 0xc0 &&
+      marker <= 0xcf &&
+      marker !== 0xc4 &&
+      marker !== 0xc8 &&
+      marker !== 0xcc
+    )
+      return {
+        width: bytes.readUInt16BE(offset + 7),
+        height: bytes.readUInt16BE(offset + 5),
+      }
+    offset += 2 + bytes.readUInt16BE(offset + 2)
+  }
+  throw invalid()
+}
+
+/** The home card of one language, which must be emitted as a 1200x630 JPEG. */
+async function verifyHomeCard(
+  rootUrl: URL,
+  file: (typeof HOME_CARDS)[keyof typeof HOME_CARDS],
+) {
+  const label = `social card ${file}`
+  const size = readJpegSize(
+    await readRequiredArtifact(rootUrl, `dist/${file}`, label),
+    label,
+  )
+  if (size.width !== 1200 || size.height !== 630)
+    throw new Error(
+      `social card dimensions: ${file} must be 1200x630, got ${size.width}x${size.height}`,
+    )
+  return size
+}
+
 function readWebpSize(bytes: Buffer, label: string) {
   if (
     bytes.byteLength < 30 ||
@@ -721,7 +770,11 @@ export async function verifyHtmlOutput(
     ['og:url', expectedCanonicalUrl, 'Open Graph URL'],
     ['og:title', expectedTitle, 'Open Graph title'],
     ['og:description', expectedDescription, 'Open Graph description'],
-    ['og:image', 'https://sgmr.dev/og.jpg', 'Open Graph image'],
+    [
+      'og:image',
+      `${EXPECTED_SITE_URL}/${HOME_CARDS[language]}`,
+      'Open Graph image',
+    ],
   ] as const) {
     assertSingleValue(
       snapshot.openGraphContents[property] ?? [],
@@ -922,15 +975,19 @@ export async function verifyPageOutput(
     metadata.description,
     `meta description: ${path}`,
   )
-  // Case studies declare their own emitted WebP card; every other page keeps
-  // the generic og.jpg. The declared type and size must describe the real file.
-  let card = {
-    url: `${EXPECTED_SITE_URL}/og.jpg`,
-    type: 'image/jpeg',
-    width: '1200',
-    height: '630',
-  }
-  if (project) {
+  // Case studies declare their own emitted WebP card; every other page the home
+  // card of its language. The declared type and size must describe the file.
+  let card: { url: string; type: string; width: string; height: string }
+  if (!project) {
+    const file = HOME_CARDS[language]
+    const size = await verifyHomeCard(rootUrl, file)
+    card = {
+      url: `${EXPECTED_SITE_URL}/${file}`,
+      type: 'image/jpeg',
+      width: String(size.width),
+      height: String(size.height),
+    }
+  } else {
     const declared = snapshot.openGraphContents['og:image']?.[0] ?? ''
     if (!/^https:\/\/sgmr\.dev\/_astro\/[^/]+\.webp$/.test(declared))
       throw new Error(
@@ -1973,18 +2030,8 @@ export async function verifyPortfolioOutput(
   )
   if (!missingHtml.equals(missingVercel))
     throw new Error('Vercel 404 artifact differs from dist')
-  const social = await readRequiredArtifact(
-    rootUrl,
-    'dist/og.jpg',
-    'social JPEG',
-  )
-  if (
-    social[0] !== 0xff ||
-    social[1] !== 0xd8 ||
-    social.at(-2) !== 0xff ||
-    social.at(-1) !== 0xd9
-  )
-    throw new Error('social JPEG: invalid format')
+  for (const file of Object.values(HOME_CARDS))
+    await verifyHomeCard(rootUrl, file)
   const outputConfig = JSON.parse(
     await readFile(new URL('.vercel/output/config.json', rootUrl), 'utf8'),
   ) as {

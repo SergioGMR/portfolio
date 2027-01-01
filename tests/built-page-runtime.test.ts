@@ -5,7 +5,9 @@ import type {
 } from 'happy-dom'
 import { afterEach, beforeAll, describe, expect, test } from 'bun:test'
 import { existsSync, globSync, readdirSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { Window } from 'happy-dom'
+import sharp from 'sharp'
 import {
   collectInlineScriptHashes,
   extractInlineScripts,
@@ -110,12 +112,15 @@ function webpSize(bytes: Buffer) {
   }
 }
 
-/** Case studies declare their own built WebP card; every other page keeps og.jpg. */
+/**
+ * Case studies declare their own built WebP card; every other page declares the
+ * home card of its language.
+ */
 function expectedSocialCard(path: string) {
   const isCaseStudy = /^\/(?:en\/projects|proyectos)\//.test(path)
   if (!isCaseStudy)
     return {
-      url: 'https://sgmr.dev/og.jpg',
+      url: `https://sgmr.dev/${/^\/en(\/|$)/.test(path) ? 'og-en.jpg' : 'og.jpg'}`,
       type: 'image/jpeg',
       width: 1200,
       height: 630,
@@ -266,14 +271,32 @@ describe('compiled head metadata and structured data', () => {
         const title = JSON.parse(schema!).mainEntity.name as string
         expect(alt).toBe(
           path.startsWith('/en/')
-            ? `${title} interface screenshot`
-            : `Captura de la interfaz de ${title}`,
+            ? `${title}, a project by Sergio Morales Rodríguez, with a screenshot of its interface`
+            : `${title}, proyecto de Sergio Morales Rodríguez, con una captura de su interfaz`,
         )
-        expect(card.url).not.toBe('https://sgmr.dev/og.jpg')
+        expect(card.url).not.toContain('/og')
         // Every case study declares, and really emits, a 1200x630 card.
         expect(card.width).toBe(1200)
         expect(card.height).toBe(630)
       }
+    }
+  })
+
+  test('builds every case-study card from its committed social source', async () => {
+    const pixels = (file: URL) =>
+      sharp(fileURLToPath(file)).removeAlpha().raw().toBuffer()
+    for (const id of caseStudyIds) {
+      const card = expectedSocialCard(`/proyectos/${id}`)
+      const [emitted, source] = await Promise.all([
+        pixels(new URL(`dist${new URL(card.url).pathname}`, root)),
+        pixels(new URL(`src/assets/social/${id}.png`, root)),
+      ])
+      expect(emitted.length).toBe(source.length)
+      let difference = 0
+      for (let index = 0; index < source.length; index += 1)
+        difference += Math.abs(source[index]! - emitted[index]!)
+      // Lossy WebP noise only: a different picture is far above this.
+      expect(difference / source.length).toBeLessThan(4)
     }
   })
 

@@ -39,7 +39,9 @@ const canonicalURL = new URL(
 )
 canonicalURL.pathname = canonicalURL.pathname.replace(/\/+$/, '') || '/'
 const alternates = getAlternatePaths(canonicalURL.pathname)
-const resolvedOgImage = new URL(Astro.props.ogImage ?? '/og.jpg', site)
+// The default card carries the home headline, so there is one per language.
+const defaultOgImage = locale === 'es' ? '/og.jpg' : '/og-en.jpg'
+const resolvedOgImage = new URL(Astro.props.ogImage ?? defaultOgImage, site)
 const initial = localizedMetadata?.[locale] ?? {
   title,
   description,

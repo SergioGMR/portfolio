@@ -167,7 +167,7 @@ describe('portfolio projects', () => {
       ['duellum.webp', 900, 480],
       ['uploadimg.webp', 900, 480],
       ['uploadimg-desktop.webp', 900, 480],
-      // Large enough to feed the 1200x630 social card without upscaling.
+      // Large enough to be downscaled, never enlarged, inside the social card.
       ['rick-y-mau.webp', 1200, 640],
       ['calima.webp', 1200, 640],
     ] as const) {

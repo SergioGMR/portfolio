@@ -215,14 +215,29 @@ describe('case-study titles', () => {
   })
 })
 
-describe('case-study social card text', () => {
-  test('describes the project screenshot in the page language', () => {
+describe('social card text', () => {
+  test('says who and what the home card shows, on home and terms pages', () => {
+    for (const page of [
+      PAGE_METADATA.home,
+      PAGE_METADATA.acezone,
+      PAGE_METADATA.wattly,
+    ]) {
+      expect(page.es.imageAlt).toBe(
+        'Sergio Morales Rodríguez, Tech Lead Full Stack. Arquitectura y desarrollo web con Laravel.',
+      )
+      expect(page.en.imageAlt).toBe(
+        'Sergio Morales Rodríguez, Full Stack Tech Lead. Web architecture and development with Laravel.',
+      )
+    }
+  })
+
+  test('describes the project card in the page language', () => {
     for (const project of caseStudies) {
       expect(createCaseStudyMetadata(project).es.imageAlt).toBe(
-        `Captura de la interfaz de ${project.title.es}`,
+        `${project.title.es}, proyecto de Sergio Morales Rodríguez, con una captura de su interfaz`,
       )
       expect(createCaseStudyMetadata(project).en.imageAlt).toBe(
-        `${project.title.en} interface screenshot`,
+        `${project.title.en}, a project by Sergio Morales Rodríguez, with a screenshot of its interface`,
       )
     }
   })

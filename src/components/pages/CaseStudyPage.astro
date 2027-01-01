@@ -18,13 +18,6 @@ import uploadimgImg from '@/assets/projects/uploadimg.webp'
 import uploadimgDesktopImg from '@/assets/projects/uploadimg-desktop.webp'
 import rickYMauImg from '@/assets/projects/rick-y-mau.webp'
 import calimaImg from '@/assets/projects/calima.webp'
-import todoLuxSocial from '@/assets/social/todo-lux.png'
-import basuralezaSocial from '@/assets/social/basuraleza.png'
-import wattlySocial from '@/assets/social/wattly.png'
-import tvradarSocial from '@/assets/social/tvradar.png'
-import duellumSocial from '@/assets/social/duellum.png'
-import uploadimgSocial from '@/assets/social/uploadimg.png'
-import uploadimgDesktopSocial from '@/assets/social/uploadimg-desktop.png'
 
 interface Props {
   project: CaseStudyProject
@@ -45,27 +38,21 @@ const images = {
   'uploadimg-desktop': uploadimgDesktopImg,
 }
 const image = images[project.imageKey as keyof typeof images]
-// Social cards are 1200x630 WebP. Astro never enlarges a source, so projects
-// with a 900x480 page image use their own upscaled source (see
-// `bun run social:build`). The page images of Rick y Mau, Calima and JauntJar
-// are already 1200x640 and are used directly. Only the
-// og:image card uses these; the on-page image stays as is. The output verifier
-// checks the declared size against the emitted file.
-const socialSources = {
-  'rick-y-mau': rickYMauImg,
-  calima: calimaImg,
-  jauntjar: jauntjarImg,
-  'todo-lux': todoLuxSocial,
-  basuraleza: basuralezaSocial,
-  wattly: wattlySocial,
-  tvradar: tvradarSocial,
-  duellum: duellumSocial,
-  uploadimg: uploadimgSocial,
-  'uploadimg-desktop': uploadimgDesktopSocial,
-}
+// The og:image card is built from the project's committed social source
+// (`bun run social:build`); the on-page image is the screenshot above. The
+// output verifier checks the declared size against the emitted file.
+const socialCards = import.meta.glob<ImageMetadata>(
+  '../../assets/social/*.png',
+  { eager: true, import: 'default' },
+)
+const socialCard = socialCards[`../../assets/social/${project.id}.png`]
+if (!socialCard)
+  throw new Error(
+    `No social card for project "${project.id}": run \`bun run social:build\` and commit src/assets/social/${project.id}.png`,
+  )
 const CARD = { width: 1200, height: 630 }
 const card = await getImage({
-  src: socialSources[project.imageKey as keyof typeof socialSources],
+  src: socialCard,
   format: 'webp',
   ...CARD,
   fit: 'cover',
