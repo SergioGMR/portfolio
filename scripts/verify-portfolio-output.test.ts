@@ -1365,6 +1365,48 @@ ${expectedSitemapLocations
   })
 })
 
+describe('portfolio output verifier: server-only profile data', () => {
+  const project = PROFESSIONAL_PROFILE.projects[0]!
+
+  test('rejects an emitted client chunk carrying profile data', async () => {
+    const result = await runVerifier(
+      validHtml,
+      validSitemap,
+      async (fixtureRoot) => {
+        await writeFile(
+          join(fixtureRoot, 'dist', '_astro', 'page.test1234.js'),
+          `const p=[{evidenceUrl:${JSON.stringify(project.evidenceUrl)}}];`,
+        )
+      },
+    )
+    expect(result.exitCode).not.toBe(0)
+    expect(result.output).toContain('client script: profile data')
+    expect(result.output).toContain('_astro/page.test1234.js')
+  })
+
+  test('rejects an inlined client script carrying profile data', async () => {
+    const code = `console.log(${JSON.stringify(PROFESSIONAL_PROFILE.links.mail)})`
+    const path = '/wattly/tos'
+    const html = routeFixture(path)
+      .replace(cspMeta(), () => cspMeta({ scripts: [code] }))
+      .replace('</body>', () => `<script type="module">${code}</script></body>`)
+    const result = await runVerifier(
+      validHtml,
+      validSitemap,
+      async (fixtureRoot) => {
+        for (const directory of ['dist', '.vercel/output/static'])
+          await writeFile(
+            join(fixtureRoot, directory, path, 'index.html'),
+            html,
+          )
+      },
+    )
+    expect(result.exitCode).not.toBe(0)
+    expect(result.output).toContain('client script: profile data')
+    expect(result.output).toContain('wattly/tos/index.html')
+  })
+})
+
 describe('portfolio output verifier: content security policy', () => {
   const validCsp = cspMeta({ scripts: [themeScript] })
   const withHead = (markup: string) =>

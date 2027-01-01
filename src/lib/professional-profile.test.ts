@@ -380,4 +380,14 @@ describe('professional profile', () => {
     ])
       expect(en).not.toContain(phrase)
   })
+
+  test('dates every project page with a real past date', () => {
+    for (const { id, updatedAt } of PROFESSIONAL_PROFILE.projects) {
+      expect(updatedAt, id).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      const time = Date.parse(`${updatedAt}T00:00:00Z`)
+      expect(Number.isNaN(time), id).toBe(false)
+      expect(new Date(time).toISOString().slice(0, 10), id).toBe(updatedAt)
+      expect(time, id).toBeLessThanOrEqual(Date.now())
+    }
+  })
 })

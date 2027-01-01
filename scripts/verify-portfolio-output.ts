@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { access, readFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
 
 import {
   INDEXABLE_PATHS,
@@ -1561,6 +1562,51 @@ export async function verifyNotFoundOutput(html: string): Promise<void> {
   await verifyContentSecurityPolicy(html, '404')
 }
 
+// `site.ts` imports the profile, but only at build time: a client script that
+// pulls its data would ship it to the browser.
+const SERVER_ONLY_PROFILE_VALUES = [
+  ...PROFESSIONAL_PROFILE.projects.map(({ evidenceUrl }) => evidenceUrl),
+  ...Object.values(PROFESSIONAL_PROFILE.links),
+]
+
+async function readExecutableScripts(html: string): Promise<string> {
+  const chunks: string[] = []
+  let executable = false
+  await new HTMLRewriter()
+    .on('script', {
+      element(element) {
+        executable =
+          classifyScriptType(element.getAttribute('type')) === 'executable'
+      },
+      text(text) {
+        if (executable) chunks.push(text.text)
+      },
+    })
+    .transform(new Response(html))
+    .text()
+  return chunks.join('')
+}
+
+/** Covers emitted chunks and the small client scripts Astro inlines in pages. */
+async function verifyClientScripts(rootUrl: URL): Promise<void> {
+  const files = new Bun.Glob('**/*.{html,js,mjs}').scan({
+    cwd: fileURLToPath(new URL('dist/', rootUrl)),
+  })
+  for await (const file of files) {
+    const source = await readFile(new URL(`dist/${file}`, rootUrl), 'utf8')
+    const code = file.endsWith('.html')
+      ? await readExecutableScripts(source)
+      : source
+    const leaked = SERVER_ONLY_PROFILE_VALUES.find((value) =>
+      code.includes(value),
+    )
+    if (leaked)
+      throw new Error(
+        `client script: profile data ${JSON.stringify(leaked)} in dist/${file}`,
+      )
+  }
+}
+
 function sitemapError(reason: string, locations: string[] = []): never {
   throw new Error(
     `sitemap locations mismatch; expected ${JSON.stringify(expectedSitemapLocations)}, got ${JSON.stringify(locations)}; ${reason}`,
@@ -1853,6 +1899,7 @@ export async function verifyPortfolioOutput(
     verifySitemapOutput(sitemapXml),
   ])
   await verifySitemapRouteArtifacts(rootUrl)
+  await verifyClientScripts(rootUrl)
   await verifyIdentityAssets(rootUrl)
   const missingHtml = await readRequiredArtifact(
     rootUrl,

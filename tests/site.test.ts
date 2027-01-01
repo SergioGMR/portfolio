@@ -96,6 +96,59 @@ describe('production site discovery', () => {
     }
   })
 
+  test('derives ids, paths and project dates from the profile records', async () => {
+    const { CASE_STUDY_IDS, INDEXABLE_PATHS, PAGE_LAST_MODIFIED } =
+      await import('../src/lib/site')
+    const { PROFESSIONAL_PROFILE } =
+      await import('../src/lib/professional-profile')
+    const { projects } = PROFESSIONAL_PROFILE
+
+    expect([...CASE_STUDY_IDS] as string[]).toEqual(
+      projects.map(({ id }) => id),
+    )
+    expect(INDEXABLE_PATHS.slice(6) as string[]).toEqual(
+      projects.flatMap(({ id }) => [`/proyectos/${id}`, `/en/projects/${id}`]),
+    )
+    const dates: Record<string, string> = PAGE_LAST_MODIFIED
+    for (const { id, updatedAt } of projects) {
+      expect(dates[`/proyectos/${id}`]).toBe(updatedAt)
+      expect(dates[`/en/projects/${id}`]).toBe(updatedAt)
+    }
+  })
+
+  test('dates the home with its newest change, its own or a project’s', async () => {
+    const { PAGE_LAST_MODIFIED, latestHomeDate } =
+      await import('../src/lib/site')
+    const { PROFESSIONAL_PROFILE } =
+      await import('../src/lib/professional-profile')
+
+    expect(latestHomeDate([])).toBe('2026-11-14')
+    expect(latestHomeDate([{ updatedAt: '2026-01-01' }])).toBe('2026-11-14')
+    expect(
+      latestHomeDate([
+        { updatedAt: '2026-12-01' },
+        { updatedAt: '2027-01-02' },
+        { updatedAt: '2026-11-30' },
+      ]),
+    ).toBe('2027-01-02')
+    for (const path of ['/', '/en'] as const) {
+      expect(PAGE_LAST_MODIFIED[path]).toBe(
+        latestHomeDate(PROFESSIONAL_PROFILE.projects),
+      )
+    }
+  })
+
+  test('keeps indexable paths as literals, so a typo fails type checking', async () => {
+    const { PAGE_LAST_MODIFIED } = await import('../src/lib/site')
+    type Path = import('../src/lib/site').IndexablePath
+    const known: Path = '/en/projects/wattly'
+    // @ts-expect-error a path without a profile record must not type-check
+    const typo: Path = '/proyectos/watly'
+
+    expect(PAGE_LAST_MODIFIED[known]).toBeDefined()
+    expect(PAGE_LAST_MODIFIED[typo]).toBeUndefined()
+  })
+
   test('dates each page with its last significant content change', async () => {
     const { PAGE_LAST_MODIFIED } = await import('../src/lib/site')
 

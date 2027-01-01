@@ -24,6 +24,8 @@ export interface Experience {
 export interface CaseStudyProject {
   readonly id: string
   readonly kind: 'case-study'
+  /** Last significant change of the project page (`YYYY-MM-DD`). */
+  readonly updatedAt: string
   readonly title: Localized<string>
   /** What the project is, as the SEO title states it ("Aplicación web con React"). */
   readonly titleFocus: Localized<string>
@@ -226,10 +228,12 @@ function getExperienceTasks(id: string): Localized<readonly string[]> {
   return experience.responsibilities
 }
 
-const projects: readonly Project[] = [
+/** One record per project; its id and date also feed the sitemap. */
+export const PROJECTS = [
   {
     id: 'jauntjar',
     kind: 'case-study',
+    updatedAt: '2026-11-14',
     title: { es: 'JauntJar', en: 'JauntJar' },
     titleFocus: { es: 'Desarrollo con Laravel', en: 'Laravel development' },
     summary: {
@@ -281,6 +285,7 @@ const projects: readonly Project[] = [
   {
     id: 'todo-lux',
     kind: 'case-study',
+    updatedAt: '2026-11-14',
     title: { es: 'Todo-Lux', en: 'Todo-Lux' },
     titleFocus: { es: 'Desarrollo con Laravel', en: 'Laravel development' },
     summary: {
@@ -312,6 +317,7 @@ const projects: readonly Project[] = [
   {
     id: 'basuraleza',
     kind: 'case-study',
+    updatedAt: '2026-11-14',
     title: { es: 'Basuraleza', en: 'Basuraleza' },
     titleFocus: { es: 'Desarrollo con Laravel', en: 'Laravel development' },
     summary: {
@@ -344,6 +350,7 @@ const projects: readonly Project[] = [
   {
     id: 'wattly',
     kind: 'case-study',
+    updatedAt: '2026-11-14',
     title: { es: 'Wattly', en: 'Wattly' },
     titleFocus: {
       es: 'Aplicación web con Astro',
@@ -402,6 +409,7 @@ const projects: readonly Project[] = [
   {
     id: 'tvradar',
     kind: 'case-study',
+    updatedAt: '2026-11-14',
     title: { es: 'TVRadar', en: 'TVRadar' },
     titleFocus: { es: 'Desarrollo con Laravel', en: 'Laravel development' },
     summary: {
@@ -463,6 +471,7 @@ const projects: readonly Project[] = [
   {
     id: 'duellum',
     kind: 'case-study',
+    updatedAt: '2026-11-14',
     title: { es: 'Duellum', en: 'Duellum' },
     titleFocus: {
       es: 'Aplicación web con React',
@@ -523,6 +532,7 @@ const projects: readonly Project[] = [
   {
     id: 'uploadimg',
     kind: 'case-study',
+    updatedAt: '2026-11-14',
     title: { es: 'Uploadimg', en: 'Uploadimg' },
     titleFocus: { es: 'Servicio web con Astro', en: 'Astro web service' },
     summary: {
@@ -579,6 +589,7 @@ const projects: readonly Project[] = [
   {
     id: 'uploadimg-desktop',
     kind: 'case-study',
+    updatedAt: '2026-11-14',
     title: { es: 'UploadIMG - Desktop', en: 'UploadIMG - Desktop' },
     titleFocus: {
       es: 'App para macOS',
@@ -632,7 +643,7 @@ const projects: readonly Project[] = [
     imageKey: 'uploadimg-desktop',
     experienceIds: [],
   },
-]
+] as const satisfies readonly Project[]
 
 export const PROFILE_LINKS = {
   github: 'https://github.com/sergiogmr',
@@ -656,7 +667,7 @@ export const PROFESSIONAL_PROFILE: ProfessionalProfile = {
     en: '/sergio-morales-en.pdf',
   },
   experiences,
-  projects,
+  projects: PROJECTS,
   education: [
     {
       id: 'web-application-development',

@@ -1,65 +1,57 @@
 import type { Language } from './language-client'
+import { PROJECTS, type Project } from './professional-profile'
 
 export const SITE_URL = 'https://sgmr.dev'
-export const CASE_STUDY_IDS = [
-  'jauntjar',
-  'todo-lux',
-  'basuraleza',
-  'wattly',
-  'tvradar',
-  'duellum',
-  'uploadimg',
-  'uploadimg-desktop',
-] as const
+export const CASE_STUDY_IDS = PROJECTS.map(({ id }) => id)
 
-export const INDEXABLE_PATHS = [
-  '/',
-  '/en',
-  '/acezone/tos',
-  '/en/acezone/tos',
-  '/wattly/tos',
-  '/en/wattly/tos',
-  ...CASE_STUDY_IDS.flatMap(
-    (id) => [`/proyectos/${id}`, `/en/projects/${id}`] as const,
+/** Last change of the home page itself, apart from the projects it lists. */
+const HOME_UPDATED_AT = '2026-11-14'
+/** Last legal-text change; later commits only restyled the terms pages. */
+const TERMS_UPDATED_AT = '2026-10-11'
+
+/** The home lists every project, so it changes whenever one of them does. */
+export function latestHomeDate(
+  projects: readonly Pick<Project, 'updatedAt'>[],
+): string {
+  return projects.reduce<string>(
+    (latest, { updatedAt }) => (updatedAt > latest ? updatedAt : latest),
+    HOME_UPDATED_AT,
+  )
+}
+
+const homeUpdatedAt = latestHomeDate(PROJECTS)
+
+/**
+ * Every indexable page with its last significant change (`YYYY-MM-DD`), in
+ * sitemap order. Project pages come from the profile records: a new record adds
+ * both locales, dated by its `updatedAt`, which also moves the home date.
+ * Only the home and terms dates are edited here.
+ */
+const PAGES = [
+  ['/', homeUpdatedAt],
+  ['/en', homeUpdatedAt],
+  ['/acezone/tos', TERMS_UPDATED_AT],
+  ['/en/acezone/tos', TERMS_UPDATED_AT],
+  ['/wattly/tos', TERMS_UPDATED_AT],
+  ['/en/wattly/tos', TERMS_UPDATED_AT],
+  ...PROJECTS.flatMap(({ id, updatedAt }) =>
+    ([`/proyectos/${id}`, `/en/projects/${id}`] as const).map(
+      (path) => [path, updatedAt] as const,
+    ),
   ),
 ] as const
 
-export type IndexablePath = (typeof INDEXABLE_PATHS)[number]
+export type IndexablePath = (typeof PAGES)[number][0]
 
-/**
- * Last content change per indexable page (`YYYY-MM-DD`). Terms pages keep the
- * date of their last legal-text change (2026-10-11); later commits only
- * restyled them. The home and case-study pages use the index redesign date
- * (2026-11-14), which changed their sections and added previous/next links
- * between case studies.
- * These dates are maintained by hand: update the entry whenever a page's
- * content or links change. Typed as a record over `IndexablePath`, so adding or removing an indexable
- * path without updating this map fails type checking.
- */
-export const PAGE_LAST_MODIFIED: Record<IndexablePath, string> = {
-  '/': '2026-11-14',
-  '/en': '2026-11-14',
-  '/acezone/tos': '2026-10-11',
-  '/en/acezone/tos': '2026-10-11',
-  '/wattly/tos': '2026-10-11',
-  '/en/wattly/tos': '2026-10-11',
-  '/proyectos/jauntjar': '2026-11-14',
-  '/en/projects/jauntjar': '2026-11-14',
-  '/proyectos/todo-lux': '2026-11-14',
-  '/en/projects/todo-lux': '2026-11-14',
-  '/proyectos/basuraleza': '2026-11-14',
-  '/en/projects/basuraleza': '2026-11-14',
-  '/proyectos/wattly': '2026-11-14',
-  '/en/projects/wattly': '2026-11-14',
-  '/proyectos/tvradar': '2026-11-14',
-  '/en/projects/tvradar': '2026-11-14',
-  '/proyectos/duellum': '2026-11-14',
-  '/en/projects/duellum': '2026-11-14',
-  '/proyectos/uploadimg': '2026-11-14',
-  '/en/projects/uploadimg': '2026-11-14',
-  '/proyectos/uploadimg-desktop': '2026-11-14',
-  '/en/projects/uploadimg-desktop': '2026-11-14',
-}
+export const INDEXABLE_PATHS: readonly IndexablePath[] = PAGES.map(
+  ([path]) => path,
+)
+
+// `fromEntries` widens keys to `string`; paths and dates come from the same list.
+export const PAGE_LAST_MODIFIED = Object.fromEntries(PAGES) as Record<
+  IndexablePath,
+  string
+>
 
 export function getLanguage(path: string): Language {
   return path === '/en' || path.startsWith('/en/') ? 'en' : 'es'
