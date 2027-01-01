@@ -58,11 +58,7 @@ const locale = getLanguage(Astro.url.pathname)
 
   <ol role="list" class="border-foreground min-w-0 border-y">
     {projects.map((project, index) => (
-      <li
-        data-animate="reveal-up"
-        data-animate-delay={`${index * 80}ms`}
-        class="border-border not-first:border-t"
-      >
+      <li data-animate="reveal-up" class="border-border not-first:border-t">
         <a
           href={getAlternatePaths(`/proyectos/${project.id}`)[locale]}
           class="group grid min-h-11 min-w-0 grid-cols-[minmax(0,1fr)_6.5rem] gap-x-3.5 gap-y-2 py-4 sm:grid-cols-[minmax(0,1fr)_11rem] sm:gap-x-8 sm:py-6 lg:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,1.6fr)_11rem_1.5rem] lg:items-center"

@@ -183,12 +183,15 @@ const footerLinks = [
 
         var observer = new IntersectionObserver(
           function (entries) {
+            // Stagger only what appears together: a row that enters the screen
+            // alone does not wait for the rows above it.
+            var together = 0
             entries.forEach(function (entry) {
               if (!entry.isIntersecting) return
               var element = entry.target
-              var delay = element.dataset.animateDelay
 
-              if (delay) element.style.transitionDelay = delay
+              element.style.transitionDelay =
+                Math.min(together++ * 40, 160) + 'ms'
               element.classList.remove('is-hidden')
               element.classList.add('is-visible')
               observer.unobserve(element)

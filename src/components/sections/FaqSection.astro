@@ -25,11 +25,10 @@ const faq = createProfileFaq(locale)
   </div>
 
   <ul role="list" class="border-foreground min-w-0 border-y">
-    {faq.map((item, index) => (
+    {faq.map((item) => (
       <li
         data-faq-item
         data-animate="reveal-up"
-        data-animate-delay={`${index * 70}ms`}
         class="border-border grid min-w-0 gap-x-8 gap-y-3 py-5 not-first:border-t sm:py-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]"
       >
         <h3

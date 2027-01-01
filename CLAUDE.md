@@ -51,7 +51,7 @@ home-page sections. Route files under `src/pages/` select the page and locale.
 ### Scroll animations
 
 `PageShell.astro` uses an IntersectionObserver for `data-animate` elements and
-optional `data-animate-delay` values. It reveals elements with opacity/transform
+staggers the ones revealed together. It reveals elements with opacity/transform
 transitions. Preserve reduced-motion behavior.
 
 ### Sitemap and validation

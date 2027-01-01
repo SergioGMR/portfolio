@@ -2,6 +2,7 @@
 import type { CaseStudyProject } from '@/lib/professional-profile'
 import PageShell from '@/components/layout/PageShell.astro'
 import LangText from '@/components/LangText.astro'
+import ProjectLink from '@/components/ProjectLink.astro'
 import { Image, getImage } from 'astro:assets'
 import { createCaseStudyMetadata } from '@/lib/page-metadata'
 import { projectLead, updatedLabel } from '@/lib/project-text'
@@ -130,14 +131,20 @@ const sections = [
     </div>
 
     <div class="mt-8 grid min-w-0 gap-x-8 gap-y-4 sm:mt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-      <div class="min-w-0">
+      {/* From lg the column is as tall as the image: the author block sits on its bottom edge. */}
+      <div class="flex min-w-0 flex-col">
         <p
           data-case-lead
-          class="text-foreground text-base leading-relaxed sm:text-lg"
+          class="text-foreground text-base leading-relaxed sm:text-lg xl:text-[1.375rem] xl:leading-normal"
         >
           {projectLead(project, locale)}
         </p>
-        <div class="text-muted-foreground mt-4 font-mono text-xs leading-relaxed sm:text-[0.8125rem]">
+        <ProjectLink
+          href={project.evidenceUrl}
+          data-case-visit
+          class="mt-6 lg:self-start"
+        />
+        <div class="text-muted-foreground mt-4 font-mono text-xs leading-relaxed sm:text-[0.8125rem] lg:mt-auto lg:pt-4">
           <p>
             <LangText
               es="Por Sergio Morales Rodríguez"
@@ -172,7 +179,7 @@ const sections = [
         quality={80}
         loading="eager"
         decoding="async"
-        class="border-border h-auto w-full min-w-0 border"
+        class="border-border h-auto w-full min-w-0 border lg:self-start"
       />
     </div>
 
@@ -243,15 +250,7 @@ const sections = [
       data-case-actions
       class="mt-8 flex flex-col gap-2.5 sm:mt-10 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5 sm:gap-y-3"
     >
-      <a
-        href={project.evidenceUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        class="bg-foreground text-background hover:bg-primary hover:text-primary-foreground inline-flex min-h-12 items-center justify-center gap-2.5 px-6 text-base font-semibold transition-colors"
-      >
-        <LangText es="Ver proyecto" en="View project" />
-        <span aria-hidden="true">↗</span>
-      </a>
+      <ProjectLink href={project.evidenceUrl} />
       <a
         href={PROFESSIONAL_PROFILE.links.mail}
         class="border-foreground text-foreground hover:bg-foreground hover:text-background inline-flex min-h-12 items-center justify-center border px-6 text-base font-semibold transition-colors"

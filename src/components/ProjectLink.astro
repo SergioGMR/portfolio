@@ -1,0 +1,22 @@
+---
+import type { HTMLAttributes } from 'astro/types'
+import LangText from '@/components/LangText.astro'
+
+/** The primary "View project" control, used at the top and end of a case page. */
+type Props = HTMLAttributes<'a'>
+
+const { class: className, ...attributes } = Astro.props
+---
+
+<a
+  {...attributes}
+  target="_blank"
+  rel="noopener noreferrer"
+  class:list={[
+    'bg-foreground text-background hover:bg-primary hover:text-primary-foreground inline-flex min-h-12 items-center justify-center gap-2.5 px-6 text-base font-semibold transition-colors',
+    className,
+  ]}
+>
+  <LangText es="Ver proyecto" en="View project" />
+  <span aria-hidden="true">↗</span>
+</a>

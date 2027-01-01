@@ -67,10 +67,9 @@ const evidenceLinks = new Map([
     role="list"
     class="border-foreground grid min-w-0 border-y sm:grid-cols-2 lg:grid-cols-4"
   >
-    {capabilities.map((capability, index) => (
+    {capabilities.map((capability) => (
       <li
         data-animate="reveal-up"
-        data-animate-delay={`${index * 70}ms`}
         class="border-border min-w-0 py-5 not-first:border-t sm:py-6 sm:nth-2:border-t-0 sm:odd:pr-6 sm:even:border-l sm:even:pl-6 lg:nth-3:border-t-0 lg:nth-4:border-t-0 lg:border-l lg:px-6 lg:first:border-l-0 lg:first:pl-0 lg:last:pr-0"
       >
         <article class="flex h-full min-w-0 flex-col">

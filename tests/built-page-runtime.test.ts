@@ -412,14 +412,14 @@ describe('compiled Solutec removal and retained Tecandu experience', () => {
       '/',
       'es',
       'Freelance | Tecandu S.L. · España',
-      '01/10/2023 — 23/04/2024',
+      'oct 2023 — abr 2024',
       'Coordinación del equipo de desarrollo y del equipo DevOps',
     ],
     [
       '/en',
       'en',
       'Freelance | Tecandu S.L. · Spain',
-      '01/10/2023 — 23/04/2024',
+      'Oct 2023 — Apr 2024',
       'Coordination of the development team and the DevOps team',
     ],
   ] as const) {
@@ -782,6 +782,162 @@ describe('compiled case-study answer and date', () => {
         ).toBe(1)
       }
     })
+  }
+})
+
+describe('compiled case-study hero', () => {
+  for (const [locale, prefix, label] of [
+    ['es', '/proyectos', 'Ver proyecto↗'],
+    ['en', '/en/projects', 'View project↗'],
+  ] as const) {
+    test(`offers the project link beside the image in ${locale}`, () => {
+      for (const project of PROFESSIONAL_PROFILE.projects) {
+        const { browser } = openBuiltPage(`${prefix}/${project.id}`, locale)
+        const document = browser.document
+        const column = document.querySelector(
+          'main article [data-case-lead]',
+        )!.parentElement!
+        const visit = column.querySelector('a')!
+        expect(visit.hasAttribute('data-case-visit'), project.id).toBe(true)
+        expect(document.querySelectorAll('[data-case-visit]')).toHaveLength(1)
+        expect(visit.getAttribute('href')).toBe(project.evidenceUrl)
+        expect(visit.getAttribute('target')).toBe('_blank')
+        expect(visit.getAttribute('rel')).toBe('noopener noreferrer')
+        expect(visit.textContent.replace(/\s+/g, ' ').trim()).toBe(label)
+        expect(visit.querySelector('[aria-hidden="true"]')?.textContent).toBe(
+          '↗',
+        )
+        // Same control as the one that closes the page, at least 48px high.
+        const closing = document.querySelector('[data-case-actions] a')!
+        expect(closing.getAttribute('href')).toBe(project.evidenceUrl)
+        const classes = visit.className.split(/\s+/)
+        expect(classes).toContain('min-h-12')
+        for (const name of closing.className.split(/\s+/))
+          expect(classes, name).toContain(name)
+        // Lead, link, then the author block, pushed to the image's bottom.
+        expect(Array.from(column.children, (child) => child.tagName)).toEqual([
+          'P',
+          'A',
+          'DIV',
+        ])
+        expect(column.className).toContain('flex-col')
+        expect(column.lastElementChild!.className).toContain('lg:mt-auto')
+        // The image follows the column, so below lg it comes after the block.
+        expect(column.nextElementSibling?.tagName).toBe('IMG')
+      }
+    })
+  }
+})
+
+describe('compiled scroll reveal', () => {
+  interface FakeObserver {
+    callback: (entries: unknown[]) => void
+    observed: unknown[]
+    unobserved: unknown[]
+  }
+
+  function openHome(path: string, locale: 'es' | 'en') {
+    const observers: FakeObserver[] = []
+    const { browser } = openBuiltPage(path, locale, (browser) => {
+      ;(browser as unknown as Record<string, unknown>).IntersectionObserver =
+        class {
+          record: FakeObserver
+          constructor(callback: (entries: unknown[]) => void) {
+            this.record = { callback, observed: [], unobserved: [] }
+            observers.push(this.record)
+          }
+          observe(element: unknown) {
+            this.record.observed.push(element)
+          }
+          unobserve(element: unknown) {
+            this.record.unobserved.push(element)
+          }
+          disconnect() {}
+        } as never
+    })
+    const elements = Array.from(
+      browser.document.querySelectorAll('[data-animate]'),
+    ) as unknown as HTMLButtonElement[]
+    // happy-dom does not run inline classic scripts from document.write.
+    const run = () =>
+      browser.eval(
+        Array.from(browser.document.querySelectorAll('script')).find(
+          (candidate) => candidate.textContent.includes('trackSection'),
+        )!.textContent,
+      )
+    const reveal = () =>
+      observers.find(({ observed }) => observed.includes(elements[0]))
+    return { browser, elements, observers, run, reveal }
+  }
+
+  test('ships no per-element delay in any built page', () => {
+    const pages = globSync('**/*.html', { cwd: new URL('dist/', root) })
+    expect(pages).toHaveLength(27)
+    for (const page of pages)
+      expect(
+        readFileSync(new URL(`dist/${page}`, root), 'utf8'),
+        page,
+      ).not.toMatch(/data-animate-delay|animateDelay/)
+  })
+
+  for (const [path, locale] of [
+    ['/', 'es'],
+    ['/en', 'en'],
+  ] as const) {
+    test(`staggers only the elements revealed together at ${path}`, () => {
+      const { elements, run, reveal } = openHome(path, locale)
+      expect(elements.length).toBeGreaterThan(10)
+      // Without JavaScript nothing is hidden.
+      for (const element of elements)
+        expect(element.classList.contains('is-hidden')).toBe(false)
+      run()
+      const observer = reveal()!
+      expect(observer.observed).toEqual(elements)
+      const entry = (index: number, isIntersecting = true) => ({
+        target: elements[index],
+        isIntersecting,
+      })
+      observer.callback([
+        entry(0),
+        entry(1),
+        entry(9, false),
+        entry(2),
+        entry(3),
+        entry(4),
+        entry(5),
+      ])
+      expect(
+        elements.slice(0, 6).map((element) => element.style.transitionDelay),
+      ).toEqual(['0ms', '40ms', '80ms', '120ms', '160ms', '160ms'])
+      for (const element of elements.slice(0, 6)) {
+        expect(element.classList.contains('is-visible')).toBe(true)
+        expect(element.classList.contains('is-hidden')).toBe(false)
+      }
+      expect(observer.unobserved).toEqual(elements.slice(0, 6))
+      expect(elements[9]!.classList.contains('is-hidden')).toBe(true)
+      expect(elements[9]!.style.transitionDelay).toBe('')
+      // A late element entering alone waits for nothing.
+      observer.callback([entry(9)])
+      expect(elements[9]!.style.transitionDelay).toBe('0ms')
+      expect(elements[9]!.classList.contains('is-visible')).toBe(true)
+    })
+
+    for (const fallback of ['reduced motion', 'no IntersectionObserver']) {
+      test(`shows everything at once with ${fallback} at ${path}`, () => {
+        const { browser, elements, run, reveal } = openHome(path, locale)
+        const view = browser as unknown as Record<string, unknown>
+        if (fallback === 'reduced motion')
+          view.matchMedia = () => ({ matches: true })
+        else delete view.IntersectionObserver
+        run()
+        expect(reveal()).toBeUndefined()
+        for (const element of elements) {
+          expect(element.classList.contains('is-visible')).toBe(true)
+          expect(element.classList.contains('is-hidden')).toBe(false)
+          expect(element.style.transitionDelay).toBe('')
+        }
+      })
+    }
   }
 })
 
@@ -1377,6 +1533,15 @@ describe('compiled home headings and FAQ', () => {
 describe('compiled lower home sections', () => {
   const normalize = (text: string | undefined | null) =>
     text?.replace(/\s+/g, ' ').trim()
+  const periods = {
+    es: ['dic 2023 — Actualidad', 'oct 2023 — abr 2024', 'jun 2020 — oct 2020'],
+    en: ['Dec 2023 — Present', 'Oct 2023 — Apr 2024', 'Jun 2020 — Oct 2020'],
+  }
+  const periodValues = [
+    ['2023-12'],
+    ['2023-10', '2024-04'],
+    ['2020-06', '2020-10'],
+  ]
   const numberOf = (section: ReturnType<Window['document']['querySelector']>) =>
     normalize(section?.querySelector('h2 [data-section-number]')?.textContent)
   const titleOf = (section: ReturnType<Window['document']['querySelector']>) =>
@@ -1454,11 +1619,22 @@ describe('compiled lower home sections', () => {
       for (const [index, row] of rows.entries()) {
         const experience = experiences[index]!
         expect(row.className).not.toMatch(/rounded|bento-card|surface-panel/)
+        const period = row.querySelector('[data-experience-period]')!
+        expect(normalize(period.textContent)).toBe(periods[locale][index])
         expect(
-          normalize(row.querySelector('[data-experience-period]')?.textContent),
-        ).toMatch(
-          /^\d{2}\/\d{2}\/\d{4} — (\d{2}\/\d{2}\/\d{4}|Actualidad|Current)/,
-        )
+          Array.from(period.querySelectorAll('time'), (time) =>
+            time.getAttribute('datetime'),
+          ),
+        ).toEqual(periodValues[index]!)
+        // Each <time> holds one month; the ongoing label is plain text.
+        for (const time of period.querySelectorAll('time'))
+          expect(normalize(time.textContent)).toMatch(/^[A-Za-z]{3} \d{4}$/)
+        expect(period.className).toContain('whitespace-nowrap')
+        // The status line under the dates keeps its own wording.
+        if (experience.status === 'current')
+          expect(normalize(period.nextElementSibling?.textContent)).toBe(
+            `${locale === 'es' ? 'Actual' : 'Current'} · Freelance`,
+          )
         expect(normalize(row.querySelector('h3')?.textContent)).toBe(
           experience.title[locale],
         )
