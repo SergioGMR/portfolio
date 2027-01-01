@@ -118,6 +118,9 @@ describe('portfolio interface', () => {
     expect(PROFESSIONAL_PROFILE.links.github).toBe(
       'https://github.com/sergiogmr',
     )
+    expect(PROFESSIONAL_PROFILE.links.manfred).toBe(
+      'https://www.getmanfred.com/perfil/sergiogmr',
+    )
   })
 
   test('preloads the Latin variable fonts and declares metric-matched fallbacks', () => {

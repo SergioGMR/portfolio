@@ -290,8 +290,8 @@ describe('professional profile', () => {
           en: 'the ordering system of a burger restaurant in Arucas',
         },
         summary: {
-          es: 'Web, TPV, pantalla de cocina y backoffice en una sola aplicación Laravel.',
-          en: 'Website, POS, kitchen display, and backoffice in a single Laravel application.',
+          es: 'Conecté la web, la cocina y el mostrador para seguir cada pedido hasta la recogida.',
+          en: 'I connected online orders to the kitchen and counter, from payment to pickup.',
         },
       },
       calima: {

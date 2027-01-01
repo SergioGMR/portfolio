@@ -54,6 +54,7 @@ interface HtmlSnapshot extends HtmlDocumentStructure {
   localizedLanguages: string[]
   localizedText: Record<'es' | 'en', string>
   localizedHrefs: Record<'es' | 'en', string[]>
+  contactHrefs: string[]
   hrefs: string[]
   activeText: string
   caseLeads: string[]
@@ -397,6 +398,7 @@ async function createHtmlSnapshot(indexHtml: string): Promise<HtmlSnapshot> {
     es: [],
     en: [],
   }
+  const contactHrefs: string[] = []
   const hrefs: string[] = []
   const activeTextParts: string[] = []
   const caseLeads: string[] = []
@@ -667,6 +669,12 @@ async function createHtmlSnapshot(indexHtml: string): Promise<HtmlSnapshot> {
         }
       },
     })
+    .on('#contacto a[href]', {
+      element(element) {
+        if (inertDepth === 0)
+          contactHrefs.push(element.getAttribute('href') ?? '')
+      },
+    })
     .onDocument({
       doctype(doctype) {
         doctypeNames.push(doctype.name ?? '')
@@ -720,6 +728,7 @@ async function createHtmlSnapshot(indexHtml: string): Promise<HtmlSnapshot> {
       en: localizedTextParts.en.join(''),
     },
     localizedHrefs,
+    contactHrefs,
     hrefs,
     activeText: activeTextParts.join(''),
     caseLeads,
@@ -800,6 +809,20 @@ export async function verifyHtmlOutput(
       'Person job title: expected an active Person with jobTitle "Tech Lead Full Stack"',
     )
   }
+  const manfredHref = PROFESSIONAL_PROFILE.links.manfred
+  assertSingleValue(
+    snapshot.contactHrefs.filter((href) => href === manfredHref),
+    manfredHref,
+    'Manfred contact link',
+  )
+  const aliases = people.find((person) => person['@id'] === PERSON_ID)?.sameAs
+  assertSingleValue(
+    Array.isArray(aliases)
+      ? aliases.filter((href) => href === manfredHref)
+      : [],
+    manfredHref,
+    'Person sameAs Manfred profile',
+  )
 
   if (!snapshot.localizedLanguages.includes(language)) {
     throw new Error(

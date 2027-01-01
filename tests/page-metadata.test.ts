@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
+import { LINKS } from '../src/lib/constants'
 import { PROFESSIONAL_PROFILE } from '../src/lib/professional-profile'
 import { projectLead } from '../src/lib/project-text'
 import {
@@ -57,6 +58,7 @@ describe('person entity', () => {
         PROFESSIONAL_PROFILE.links.github,
         PROFESSIONAL_PROFILE.links.linkedin,
         PROFESSIONAL_PROFILE.links.twitter,
+        LINKS.manfred,
       ])
       expect(JSON.stringify(person)).not.toMatch(/mailto|@icloud|email/i)
     }

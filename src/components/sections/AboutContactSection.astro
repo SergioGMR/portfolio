@@ -23,9 +23,11 @@ const contactOptions = [
     },
   },
 ]
+const PROFILE_HANDLE = '@sergiogmr'
 const profiles = [
   { name: 'LinkedIn', href: LINKS.linkedin },
   { name: 'GitHub', href: LINKS.github },
+  { name: 'Manfred', href: LINKS.manfred },
 ]
 ---
 
@@ -48,7 +50,7 @@ const profiles = [
       data-animate="reveal"
       data-contact-email
       href={LINKS.mail}
-      class="font-display text-foreground hover:text-primary inline-flex min-h-11 max-w-full items-center text-[clamp(1.75rem,6.4vw,4.75rem)] leading-[1.05] font-bold tracking-[-0.04em] underline decoration-1 underline-offset-[0.14em] transition-colors"
+      class="font-display text-foreground hover:text-primary inline-flex min-h-11 max-w-full items-center text-[clamp(1.375rem,6.4vw,4.75rem)] leading-[1.05] font-bold tracking-[-0.04em] wrap-anywhere underline decoration-1 underline-offset-[0.14em] transition-colors"
     >
       sergiogmr@icloud.com
     </a>
@@ -94,13 +96,14 @@ const profiles = [
                 href={profile.href}
                 target="_blank"
                 rel="noopener noreferrer"
+                aria-label={`${profile.name} ${PROFILE_HANDLE}`}
                 class="group flex min-h-12 items-center justify-between gap-4 py-2"
               >
                 <span class="text-muted-foreground font-mono text-xs tracking-wider uppercase">
                   {profile.name}
                 </span>
                 <span class="text-foreground group-hover:text-primary font-semibold underline underline-offset-4 transition-colors group-hover:no-underline">
-                  @sergiogmr <span aria-hidden="true">↗</span>
+                  {PROFILE_HANDLE} <span aria-hidden="true">↗</span>
                 </span>
               </a>
             </li>

@@ -101,6 +101,7 @@ export interface ProfessionalProfile {
     readonly github: string
     readonly linkedin: string
     readonly twitter: string
+    readonly manfred: string
     readonly mail: string
   }
   readonly cvUrls: Localized<string>
@@ -249,7 +250,7 @@ export const PROJECTS = [
   {
     id: 'rick-y-mau',
     kind: 'case-study',
-    updatedAt: '2026-12-24',
+    updatedAt: '2026-12-31',
     title: { es: 'Rick y Mau', en: 'Rick y Mau' },
     titleFocus: { es: 'Desarrollo con Laravel', en: 'Laravel development' },
     definition: {
@@ -257,8 +258,8 @@ export const PROJECTS = [
       en: 'the ordering system of a burger restaurant in Arucas',
     },
     summary: {
-      es: 'Web, TPV, pantalla de cocina y backoffice en una sola aplicación Laravel.',
-      en: 'Website, POS, kitchen display, and backoffice in a single Laravel application.',
+      es: 'Conecté la web, la cocina y el mostrador para seguir cada pedido hasta la recogida.',
+      en: 'I connected online orders to the kitchen and counter, from payment to pickup.',
     },
     tasks: {
       es: [
@@ -279,20 +280,20 @@ export const PROJECTS = [
       ],
     },
     problem: {
-      es: 'En una hamburguesería, el pedido online, el mostrador y la cocina tienen que trabajar con la misma carta y los mismos pedidos. Con herramientas separadas, cada cambio se repite en varios sitios.',
-      en: 'In a burger restaurant, online orders, the counter, and the kitchen have to work with the same menu and the same orders. With separate tools, every change is repeated in several places.',
+      es: 'En cocina tienen que ver los cambios que pidió el cliente al elegir su hamburguesa. En el mostrador necesitan saber cuándo está listo el pedido entero para entregarlo.',
+      en: 'The kitchen needs to see how the customer customized their burger. The counter staff need to know when the entire order is ready to hand over.',
     },
     responsibility: {
-      es: 'Desarrollo en solitario: arquitectura, base de datos, web pública, TPV, pantalla de cocina, backoffice y despliegue.',
-      en: 'Built solo: architecture, database, public website, POS, kitchen display, backoffice, and deployment.',
+      es: 'Desarrollé por mi cuenta la web pública, el TPV, la pantalla de cocina y el backoffice. También diseñé la base de datos y desplegué la aplicación.',
+      en: 'I built the public website, the point-of-sale system (POS), the kitchen display, and the back office on my own. I also designed the database and deployed the application.',
     },
     solution: {
-      es: 'Una sola aplicación Laravel 13, organizada en módulos por dominio y con una única base de datos PostgreSQL. La web pública, el TPV y la pantalla de cocina usan Livewire 4; el backoffice, FilamentPHP. Los pedidos llegan a la cocina en tiempo real con Laravel Reverb. En la web, el cliente personaliza su pedido, lo paga con tarjeta y lo recoge en el local.',
-      en: 'A single Laravel 13 application, organized into domain modules and with one PostgreSQL database. The public website, the POS, and the kitchen display use Livewire 4; the backoffice uses FilamentPHP. Laravel Reverb delivers orders to the kitchen in real time. On the website, customers customize their order, pay by card, and pick it up at the store.',
+      es: 'Pides una hamburguesa sin cebolla y unas patatas. Pagas con tarjeta en la web y el pedido aparece en la pantalla de cocina con la indicación «sin cebolla». En cocina marcan cada producto al terminarlo. Cuando los dos están hechos, el TPV del mostrador indica que el pedido completo se puede recoger.',
+      en: 'You order a burger without onions and a side of fries. After you pay by card online, the kitchen display shows the order with “no onions” on the burger. The kitchen marks off each item as it’s finished. Once both are done, the counter’s POS shows the whole order as ready for pickup.',
     },
     result: {
-      es: 'Una web pública en producción en rickymau.com, con carta, personalización, pago online y recogida en el local. El TPV web, la pantalla de cocina y el backoffice del restaurante, en la misma aplicación.',
-      en: 'A public website in production at rickymau.com, with the menu, customization, online payment, and store pickup. The restaurant’s web POS, kitchen display, and backoffice, in the same application.',
+      es: 'La web de rickymau.com, el TPV y la pantalla de cocina comparten los mismos datos en Laravel. El backoffice permite gestionar la carta y los pedidos.',
+      en: 'The website at rickymau.com, the POS, and the kitchen display share data in one Laravel application. Staff use the back office to manage the menu and orders.',
     },
     technologies: [
       'Laravel 13',
@@ -823,6 +824,7 @@ export const PROFILE_LINKS = {
   github: 'https://github.com/sergiogmr',
   linkedin: 'https://www.linkedin.com/in/sergiogmr/',
   twitter: 'https://x.com/sergiogmr',
+  manfred: 'https://www.getmanfred.com/perfil/sergiogmr',
   mail: 'mailto:sergiogmr+portfolio@icloud.com',
 } as const
 

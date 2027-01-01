@@ -1,6 +1,7 @@
 import type {
   Element as HappyElement,
   HTMLButtonElement,
+  HTMLElement as HappyHTMLElement,
   HTMLSelectElement,
 } from 'happy-dom'
 import { afterEach, beforeAll, describe, expect, test } from 'bun:test'
@@ -14,6 +15,7 @@ import {
   hashCspSource,
 } from '../src/lib/csp'
 import { createProfileFaq } from '../src/lib/profile-faq'
+import { LINKS } from '../src/lib/constants'
 import { INDEXABLE_PATHS } from '../src/lib/site'
 import {
   PROFESSIONAL_PROFILE,
@@ -755,12 +757,104 @@ describe('compiled portfolio content and contact choices', () => {
   }
 })
 
+describe('compiled Rick y Mau feature', () => {
+  for (const [locale, home, path, contribution, order] of [
+    [
+      'es',
+      '/',
+      '/proyectos/rick-y-mau',
+      /Desarrollé por mi cuenta/,
+      /hamburguesa sin cebolla y unas patatas.*Pagas con tarjeta.*pantalla de cocina.*indicación «sin cebolla».*marcan cada producto al terminarlo.*los dos están hechos.*TPV del mostrador.*pedido completo se puede recoger/,
+    ],
+    [
+      'en',
+      '/en',
+      '/en/projects/rick-y-mau',
+      /I built .* on my own/,
+      /burger without onions and a side of fries.*pay by card.*kitchen display.*“no onions”.*marks off each item.*both are done.*counter’s POS.*whole order.*ready for pickup/,
+    ],
+  ] as const) {
+    test(`promotes one accessible project row with a responsive image in ${locale}`, () => {
+      const { browser } = openBuiltPage(home, locale)
+      const document = browser.document
+      const rows = document.querySelectorAll('#proyectos ol > li')
+      const destination = `a[href="${path}"]`
+      expect(
+        document.querySelectorAll(`#proyectos ${destination}`),
+      ).toHaveLength(1)
+      const row = rows[0]!
+      expect(row.querySelectorAll('a')).toHaveLength(1)
+      const link = row.querySelector(destination)!
+      const heading = link.querySelector('h3')!
+      expect(link.hasAttribute('aria-labelledby')).toBe(false)
+      expect(link.hasAttribute('aria-label')).toBe(false)
+      expect(heading.textContent.trim()).toBe('Rick y Mau')
+
+      const summary = link.querySelector('p')!
+      const technologies = link.querySelectorAll('p')[1]!
+      const namedContent = link.cloneNode(true) as HappyElement
+      for (const decoration of namedContent.querySelectorAll(
+        '[aria-hidden="true"]',
+      ))
+        decoration.remove()
+      // The compiled HTML omits whitespace between these block-level nodes.
+      for (const block of namedContent.querySelectorAll('h3, p')) {
+        block.before(' ')
+        block.after(' ')
+      }
+      expect(namedContent.textContent.replace(/\s+/g, ' ').trim()).toBe(
+        [heading, summary, technologies]
+          .map(({ textContent }) => textContent.trim())
+          .join(' ')
+          .replace(/\s+/g, ' '),
+      )
+      const image = link.querySelector('img')!
+      expect(summary.className).not.toMatch(/line-clamp-\d|truncate/)
+      const following = browser.Node.DOCUMENT_POSITION_FOLLOWING
+      expect(heading.compareDocumentPosition(summary) & following).toBe(
+        following,
+      )
+      expect(summary.compareDocumentPosition(image) & following).toBe(following)
+      expect(image.getAttribute('width')).toBe('1200')
+      expect(image.getAttribute('height')).toBe('640')
+      expect(image.getAttribute('loading')).toBe('lazy')
+      expect(image.getAttribute('sizes')).toContain('calc(100vw - 2rem)')
+      const candidates = image.getAttribute('srcset')!.split(/,\s*/)
+      expect(candidates[0]).toMatch(/rick-y-mau[^ ]*\.avif 320w$/)
+      expect(candidates.at(-1)).toMatch(/rick-y-mau[^ ]*\.avif 1200w$/)
+      expect(
+        Array.from(rows).filter(
+          (entry) =>
+            entry.querySelector('img')?.getAttribute('width') === '1200',
+        ),
+      ).toHaveLength(1)
+    })
+
+    test(`follows one order from payment to pickup in ${locale}`, () => {
+      const { browser } = openBuiltPage(path, locale)
+      const prose = browser.document.querySelectorAll('[data-case-prose]')
+      expect(prose[2]!.textContent).toMatch(order)
+      expect(prose[1]!.textContent).toMatch(contribution)
+    })
+  }
+})
+
 describe('compiled case-study answer and date', () => {
   const normalize = (text: string | undefined | null) =>
     text?.replace(/\s+/g, ' ').trim()
-  for (const [locale, prefix, label] of [
-    ['es', '/proyectos', 'Actualizado el 24 de diciembre de 2026'],
-    ['en', '/en/projects', 'Updated December 24, 2026'],
+  for (const [locale, prefix, label, rickYMauLabel] of [
+    [
+      'es',
+      '/proyectos',
+      'Actualizado el 24 de diciembre de 2026',
+      'Actualizado el 31 de diciembre de 2026',
+    ],
+    [
+      'en',
+      '/en/projects',
+      'Updated December 24, 2026',
+      'Updated December 31, 2026',
+    ],
   ] as const) {
     test(`puts the lead and the updated date after the h1 in ${locale}`, () => {
       for (const id of caseStudyIds) {
@@ -768,8 +862,13 @@ describe('compiled case-study answer and date', () => {
         const document = browser.document
         const dates = document.querySelectorAll('time[data-case-updated]')
         expect(dates.length).toBe(1)
-        expect(dates[0]!.getAttribute('datetime')).toBe('2026-12-24')
-        expect(normalize(dates[0]!.textContent)).toBe(label)
+        const isRickYMau = id === 'rick-y-mau'
+        expect(dates[0]!.getAttribute('datetime')).toBe(
+          isRickYMau ? '2026-12-31' : '2026-12-24',
+        )
+        expect(normalize(dates[0]!.textContent)).toBe(
+          isRickYMau ? rickYMauLabel : label,
+        )
         // Document order: h1, lead, then the author block with the date.
         const order = Array.from(
           document.querySelectorAll(
@@ -1509,8 +1608,9 @@ describe('compiled home headings and FAQ', () => {
         expect(normalize(link.querySelector('h3')?.textContent)).toBe(
           project.title[locale],
         )
+        const [summary, technologyLine] = link.querySelectorAll('p')
         const technologies = (
-          normalize(link.querySelectorAll('p')[1]?.textContent) ?? ''
+          normalize(technologyLine?.textContent) ?? ''
         ).split(' · ')
         expect(technologies.length).toBeGreaterThan(0)
         expect(technologies.length).toBeLessThanOrEqual(4)
@@ -1519,6 +1619,32 @@ describe('compiled home headings and FAQ', () => {
         )
         expect(link.querySelector('.tech-tag')).toBeNull()
         expect(link.getAttribute('class')).toContain('min-h-11')
+        expect(summary?.className).not.toMatch(/line-clamp-\d|truncate/)
+        const thumbnail = link.querySelector('img')!
+        if (index > 0) {
+          expect(summary?.parentElement).toBe(technologyLine?.parentElement)
+          for (const placement of [
+            'col-span-2',
+            'row-start-2',
+            'lg:col-span-1',
+          ])
+            expect(summary?.parentElement?.classList.contains(placement)).toBe(
+              true,
+            )
+          expect(thumbnail.classList.contains('row-start-1')).toBe(true)
+          expect(thumbnail.classList.contains('row-span-2')).toBe(false)
+          expect(thumbnail.getAttribute('sizes')).toBe(
+            '(min-width: 1024px) 176px, 104px',
+          )
+          expect(
+            link.classList.contains('sm:grid-cols-[minmax(0,1fr)_11rem]'),
+          ).toBe(false)
+          expect(
+            link
+              .querySelector('h3')
+              ?.parentElement?.classList.contains('self-center'),
+          ).toBe(true)
+        }
         // Number and arrow are decorative; the separator never starts a line.
         expect(
           link.querySelector('[data-row-number]')?.getAttribute('aria-hidden'),
@@ -1529,9 +1655,10 @@ describe('compiled home headings and FAQ', () => {
         expect(link.querySelector('[data-row-arrow]')?.textContent.trim()).toBe(
           '→',
         )
-        expect(link.querySelector('img')?.getAttribute('alt')).toBe('')
-        const techLine = link.querySelectorAll('p')[1]!.textContent
-        expect(techLine).toBe(project.technologies.slice(0, 4).join('\u00a0· '))
+        expect(thumbnail.getAttribute('alt')).toBe('')
+        expect(technologyLine?.textContent).toBe(
+          project.technologies.slice(0, 4).join('\u00a0· '),
+        )
       }
       const heading = browser.document.querySelector('#proyectos h2')
       expect(
@@ -1772,15 +1899,13 @@ describe('compiled lower home sections', () => {
         ...contactLinks,
       ])
       expect(choices[0]?.className).toBe(choices[1]?.className)
-      for (const [name, href] of [
-        ['LinkedIn', PROFESSIONAL_PROFILE.links.linkedin],
-        ['GitHub', PROFESSIONAL_PROFILE.links.github],
-      ] as const) {
-        const link = section.querySelector(`a[href="${href}"]`)
-        expect(link, name).not.toBeNull()
-        expect(link?.getAttribute('target')).toBe('_blank')
-        expect(link?.getAttribute('rel')).toBe('noopener noreferrer')
-      }
+      const profiles = Array.from(section.querySelectorAll('ul > li > a'))
+      expect(profiles.map((link) => link.getAttribute('href'))).toEqual([
+        LINKS.linkedin,
+        LINKS.github,
+        LINKS.manfred,
+      ])
+      expect(email?.classList.contains('wrap-anywhere')).toBe(true)
       const cv = PROFESSIONAL_PROFILE.cvUrls[locale]
       expect(browser.document.querySelector(`a[href="${cv}"]`)).not.toBeNull()
       for (const link of section.querySelectorAll('a'))
@@ -1795,11 +1920,13 @@ describe('compiled lower home sections', () => {
         expect(choice.className.split(/\s+/)).toContain(
           "after:content-['→'_/_'']",
         )
-      for (const [name, href] of [
-        ['LinkedIn', PROFESSIONAL_PROFILE.links.linkedin],
-        ['GitHub', PROFESSIONAL_PROFILE.links.github],
-      ] as const) {
-        const link = section.querySelector(`a[href="${href}"]`)!
+      for (const [index, name] of ['LinkedIn', 'GitHub', 'Manfred'].entries()) {
+        const link = profiles[index]!
+        expect(link.getAttribute('target')).toBe('_blank')
+        expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+        expect(link.classList.contains('flex')).toBe(true)
+        expect(link.className).toBe(profiles[0]!.className)
+        expect(link.getAttribute('aria-label')).toBe(`${name} @sergiogmr`)
         const arrows = Array.from(link.querySelectorAll('[aria-hidden="true"]'))
         expect(arrows.map((arrow) => arrow.textContent.trim())).toEqual(['↗'])
         const clone = link.cloneNode(true) as typeof link
@@ -1951,6 +2078,46 @@ describe('compiled section navigation', () => {
     en: ['Projects', 'Experience', 'Stack', 'FAQ', 'Contact'],
   }
 
+  function openTrackedPage(path: string, locale: 'es' | 'en') {
+    const observers: {
+      callback: (entries: unknown[]) => void
+      observed: { id: string }[]
+    }[] = []
+    const { browser } = openBuiltPage(path, locale, (browser) => {
+      ;(browser as unknown as Record<string, unknown>).IntersectionObserver =
+        class {
+          observed: { id: string }[] = []
+          constructor(callback: (entries: unknown[]) => void) {
+            observers.push({ callback, observed: this.observed })
+          }
+          observe(element: { id: string }) {
+            this.observed.push(element)
+          }
+          unobserve() {}
+          disconnect() {}
+        } as never
+    })
+    const document = browser.document
+    // happy-dom does not run inline classic scripts from document.write.
+    const script = Array.from(document.querySelectorAll('script')).find(
+      (candidate) => candidate.textContent.includes('trackSection'),
+    )
+    expect(script, 'the shell script is inlined').toBeDefined()
+    const run = () => browser.eval(script!.textContent)
+    const current = () =>
+      Array.from(
+        document.querySelectorAll('[data-section-link][aria-current]'),
+      ).map((link) => link.getAttribute('href')?.split('#')[1])
+    const report = (id: string, isIntersecting: boolean) => {
+      const spy = observers.find(({ observed }) =>
+        observed.some((element) => element.id === 'proyectos'),
+      )
+      expect(spy, 'a section observer is registered').toBeDefined()
+      spy!.callback([{ target: document.getElementById(id), isIntersecting }])
+    }
+    return { browser, run, current, report }
+  }
+
   for (const [path, locale, label, home] of pagesByLocale) {
     test(`lists the numbered sections in page order, FAQ included, at ${path}`, () => {
       const { browser } = openBuiltPage(path, locale)
@@ -2023,42 +2190,9 @@ describe('compiled section navigation', () => {
     })
 
     test(`marks the section in view with aria-current from the observer at ${path}`, () => {
-      const observers: {
-        callback: (entries: unknown[]) => void
-        observed: { id: string }[]
-      }[] = []
-      const { browser } = openBuiltPage(path, locale, (browser) => {
-        ;(browser as unknown as Record<string, unknown>).IntersectionObserver =
-          class {
-            observed: { id: string }[] = []
-            constructor(callback: (entries: unknown[]) => void) {
-              observers.push({ callback, observed: this.observed })
-            }
-            observe(element: { id: string }) {
-              this.observed.push(element)
-            }
-            unobserve() {}
-            disconnect() {}
-          } as never
-      })
-      const document = browser.document
-      // happy-dom does not run inline classic scripts from document.write.
-      const script = Array.from(document.querySelectorAll('script')).find(
-        (candidate) => candidate.textContent.includes('trackSection'),
-      )
-      expect(script, 'the shell script is inlined').toBeDefined()
-      browser.eval(script!.textContent)
-      const current = () =>
-        Array.from(
-          document.querySelectorAll('[data-section-link][aria-current]'),
-        ).map((link) => link.getAttribute('href')?.split('#')[1])
-      const spy = observers.find(({ observed }) =>
-        observed.some((element) => element.id === 'proyectos'),
-      )
-      expect(spy, 'a section observer is registered').toBeDefined()
+      const { run, current, report } = openTrackedPage(path, locale)
+      run()
       expect(current()).toEqual([])
-      const report = (id: string, isIntersecting: boolean) =>
-        spy!.callback([{ target: document.getElementById(id), isIntersecting }])
       report('experiencia', true)
       expect(current()).toEqual(['experiencia'])
       report('habilidades', true)
@@ -2070,6 +2204,107 @@ describe('compiled section navigation', () => {
       expect(current()).toEqual(['preguntas-frecuentes'])
       report('inicio', true)
       expect(current()).toEqual([])
+    })
+
+    test(`reveals a newly current link horizontally and preserves manual scroll and keyboard focus at ${path}`, () => {
+      const { browser, run, current, report } = openTrackedPage(path, locale)
+      const document = browser.document
+      const nav =
+        document.querySelector<HappyHTMLElement>('[data-section-nav]')!
+      const firstLink = nav.querySelector('a')!
+      const secondLink = nav.querySelector<HappyHTMLElement>('a:nth-child(2)')!
+      const lastLink = nav.querySelector('a:last-child')!
+      const main = document.querySelector('main')!
+      const microtasks: Array<() => void> = []
+      browser.queueMicrotask = (callback) => {
+        microtasks.push(() => callback())
+      }
+      const settleFocus = () => {
+        for (const callback of microtasks.splice(0)) callback()
+      }
+      browser.innerWidth = 390
+      browser.innerHeight = 844
+      let scrollbarWidth = 0
+      const width = () => browser.innerWidth - 32 - scrollbarWidth
+      // The last link ends at x477 and the opaque part of the nav at x326.
+      // The browser fixture supplies geometry because happy-dom does not lay out.
+      nav.style.paddingRight = '48px'
+      Object.defineProperties(nav, {
+        clientWidth: { get: width },
+        scrollWidth: { value: 509 },
+      })
+      nav.getBoundingClientRect = () => new browser.DOMRect(16, 0, width(), 44)
+      firstLink.getBoundingClientRect = () =>
+        new browser.DOMRect(16 - nav.scrollLeft, 0, 78, 44)
+      lastLink.getBoundingClientRect = () =>
+        new browser.DOMRect(395 - nav.scrollLeft, 0, 82, 44)
+      const unexpectedScroll = () => {
+        throw new Error('section tracking must only set the nav scrollLeft')
+      }
+      browser.scrollTo = unexpectedScroll
+      nav.scrollTo = unexpectedScroll
+      lastLink.scrollIntoView = unexpectedScroll
+      const matchMedia = browser.matchMedia.bind(browser)
+      browser.matchMedia = (query) => {
+        const result = matchMedia(query)
+        if (locale === 'en' && query === '(prefers-reduced-motion: reduce)')
+          Object.defineProperty(result, 'matches', { value: true })
+        return result
+      }
+      run()
+
+      report('contacto', true)
+      expect(current()).toEqual(['contacto'])
+      expect(nav.scrollLeft).toBe(151)
+      expect(document.activeElement).toBe(document.body)
+
+      nav.scrollLeft = 90
+      report('contacto', true)
+      expect(nav.scrollLeft).toBe(90)
+      scrollbarWidth = 17
+      browser.innerHeight = 700
+      browser.dispatchEvent(new browser.Event('resize'))
+      expect(nav.scrollLeft).toBe(90)
+      browser.innerWidth = 410
+      browser.dispatchEvent(new browser.Event('resize'))
+      expect(nav.scrollLeft).toBe(148)
+
+      report('proyectos', true)
+      expect(nav.scrollLeft).toBe(0)
+      firstLink.focus()
+      report('proyectos', false)
+      expect(current()).toEqual(['contacto'])
+      expect(nav.scrollLeft).toBe(0)
+      expect(document.activeElement).toBe(firstLink)
+
+      browser.innerWidth = 390
+      browser.dispatchEvent(new browser.Event('resize'))
+      expect(nav.scrollLeft).toBe(0)
+      secondLink.focus()
+      expect(document.activeElement).toBe(secondLink)
+      expect(microtasks).toHaveLength(0)
+      expect(nav.scrollLeft).toBe(0)
+      main.focus()
+      settleFocus()
+      expect(document.activeElement).toBe(main)
+      expect(nav.scrollLeft).toBe(168)
+
+      // Leaving again preserves a manual position once the adjustment is done.
+      firstLink.focus()
+      nav.scrollLeft = 60
+      main.focus()
+      settleFocus()
+      expect(nav.scrollLeft).toBe(60)
+
+      // If the hero clears the current link, any pending reveal is discarded.
+      firstLink.focus()
+      report('proyectos', true)
+      expect(current()).toEqual(['proyectos'])
+      report('inicio', true)
+      expect(current()).toEqual([])
+      main.focus()
+      settleFocus()
+      expect(nav.scrollLeft).toBe(60)
     })
   }
 

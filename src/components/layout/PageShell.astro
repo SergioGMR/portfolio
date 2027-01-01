@@ -210,7 +210,9 @@ const footerLinks = [
       // the viewport. Not motion, so it also runs with reduced motion.
       function trackSection() {
         if (!('IntersectionObserver' in window)) return
-        var links = Array.from(document.querySelectorAll('[data-section-link]'))
+        var nav = document.querySelector('[data-section-nav]')
+        if (!nav) return
+        var links = Array.from(nav.querySelectorAll('[data-section-link]'))
         var targets = links.map(function (link) {
           var id = (link.getAttribute('href') || '').split('#')[1]
           return id ? document.getElementById(id) : null
@@ -220,25 +222,52 @@ const footerLinks = [
 
         var inView = {}
         var current = null
+        var revealPending = false
+        var viewportWidth = window.innerWidth
+
+        function revealCurrentLink() {
+          revealPending = false
+          if (!current || nav.scrollWidth <= nav.clientWidth) return
+
+          var left = nav.getBoundingClientRect().left + nav.clientLeft
+          // The end padding reserves the same space as the mobile fade.
+          var padding =
+            parseFloat(window.getComputedStyle(nav).paddingRight) || 0
+          var right = left + nav.clientWidth - padding
+          var bounds = current.getBoundingClientRect()
+          var delta = 0
+          if (bounds.left < left) {
+            delta = Math.floor(bounds.left - left)
+          } else if (bounds.right > right) {
+            delta = Math.ceil(bounds.right - right)
+          }
+          if (delta === 0) return
+
+          revealPending = nav.contains(document.activeElement)
+          if (!revealPending) nav.scrollLeft += delta
+        }
+
         var spy = new IntersectionObserver(
           function (entries) {
             entries.forEach(function (entry) {
               inView[entry.target.id] = entry.isIntersecting
             })
+            var next = current
             if (inView[hero.id]) {
-              current = null
+              next = null
             } else {
               for (var index = 0; index < targets.length; index++) {
                 if (inView[targets[index].id]) {
-                  current = links[index]
+                  next = links[index]
                   break
                 }
               }
             }
-            links.forEach(function (link) {
-              if (link === current) link.setAttribute('aria-current', 'true')
-              else link.removeAttribute('aria-current')
-            })
+            if (next === current) return
+            if (current) current.removeAttribute('aria-current')
+            current = next
+            if (current) current.setAttribute('aria-current', 'true')
+            revealCurrentLink()
           },
           { rootMargin: '-30% 0px -60% 0px' },
         )
@@ -246,6 +275,19 @@ const footerLinks = [
         spy.observe(hero)
         targets.forEach(function (target) {
           spy.observe(target)
+        })
+        nav.addEventListener('focusout', function (event) {
+          if (!revealPending) return
+          var destination = event.relatedTarget
+          if (destination instanceof Node && nav.contains(destination)) return
+          window.queueMicrotask(function () {
+            if (revealPending) revealCurrentLink()
+          })
+        })
+        window.addEventListener('resize', function () {
+          if (viewportWidth === window.innerWidth) return
+          viewportWidth = window.innerWidth
+          revealCurrentLink()
         })
       }
 

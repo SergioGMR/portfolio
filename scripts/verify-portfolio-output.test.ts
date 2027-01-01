@@ -14,6 +14,7 @@ import { join } from 'node:path'
 
 import sharp from 'sharp'
 
+import { LINKS } from '../src/lib/constants'
 import {
   CASE_STUDY_IDS,
   INDEXABLE_PATHS,
@@ -31,6 +32,7 @@ import { PROFESSIONAL_PROFILE } from '../src/lib/professional-profile'
 import {
   verifyContentSecurityPolicy,
   verifyHeadPreamble,
+  verifyHtmlOutput,
 } from './verify-portfolio-output'
 
 const projectRoot = new URL('../', import.meta.url)
@@ -42,6 +44,7 @@ const expectedTitle =
 const spanishCvHref = 'href="/sergio-morales-es.pdf"'
 const englishCvHref = 'href="/sergio-morales-en.pdf"'
 const personStructuredData = `<script type="application/ld+json">${JSON.stringify(PAGE_METADATA.home.es.schema)}</script>`
+const manfredContact = `<section id="contacto"><a href="${LINKS.manfred}">Manfred</a></section>`
 const expectedDescription =
   'Sergio Morales Rodríguez, Tech Lead Full Stack en Las Palmas. Arquitectura y desarrollo web con Laravel, APIs y coordinación de desarrollo y DevOps.'
 const descriptionMeta = `<meta name="description" content="${expectedDescription}">`
@@ -218,6 +221,7 @@ const validHtml = `<!doctype html>
     </section>
     <a href="https://www.linkedin.com/in/sergiogmr/">LinkedIn</a>
     <a href="https://github.com/sergiogmr">GitHub</a>
+    ${manfredContact}
   </body>
 </html>`
 
@@ -260,7 +264,7 @@ function routeFixture(path: string): string {
   )
   const entry = metadataFor(path)
   const body = isHome
-    ? `<h1>Sergio Morales Rodríguez</h1><p>${PROFESSIONAL_PROFILE.person.location[language]}</p><section data-lang-content="${language}"><p>${educationLine}</p><p>${language === 'es' ? 'Evidencia:' : 'Evidence:'}</p><a href="/sergio-morales-${language}.pdf">CV</a></section><a href="https://www.linkedin.com/in/sergiogmr/">LinkedIn</a><a href="https://github.com/sergiogmr">GitHub</a>${projectLinks(language)}`
+    ? `<h1>Sergio Morales Rodríguez</h1><p>${PROFESSIONAL_PROFILE.person.location[language]}</p><section data-lang-content="${language}"><p>${educationLine}</p><p>${language === 'es' ? 'Evidencia:' : 'Evidence:'}</p><a href="/sergio-morales-${language}.pdf">CV</a></section><a href="https://www.linkedin.com/in/sergiogmr/">LinkedIn</a><a href="https://github.com/sergiogmr">GitHub</a>${manfredContact}${projectLinks(language)}`
     : project
       ? `<h1>${project.title[language]}</h1>${caseLead(project, language)}${caseDate(project, language)}${['problem', 'responsibility', 'solution', 'result'].map((field) => `<p>${project[field as 'problem'][language]}</p>`).join('')}<ul>${project.tasks[language].map((task) => `<li>${task}</li>`).join('')}</ul>${project.technologies.join(' ')}<a href="${project.evidenceUrl}">Project</a>`
       : `<h1>${app} terms</h1>`
@@ -271,6 +275,43 @@ function routeFixture(path: string): string {
 function moveMarkupToBody(html: string, markup: string): string {
   return html.replace(markup, '').replace('</body>', `${markup}</body>`)
 }
+
+describe('home Manfred profile in output', () => {
+  for (const [locale, html] of [
+    ['es', validHtml],
+    ['en', routeFixture('/en')],
+  ] as const) {
+    test(`rejects a Manfred contact link only inside a template in ${locale}`, async () => {
+      const inert = html.replace(
+        manfredContact,
+        `<template>${manfredContact}</template>`,
+      )
+      expect(await rejectionOf(verifyHtmlOutput(inert, locale))).toContain(
+        'Manfred contact link',
+      )
+    })
+
+    test(`requires Manfred in the canonical Person sameAs in ${locale}`, async () => {
+      const schema = PAGE_METADATA.home[locale].schema
+      const withoutManfred = {
+        ...schema,
+        mainEntity: {
+          ...schema.mainEntity,
+          sameAs: schema.mainEntity.sameAs.filter(
+            (href) => href !== LINKS.manfred,
+          ),
+        },
+      }
+      const withoutAlias = html.replace(
+        JSON.stringify(schema),
+        JSON.stringify(withoutManfred),
+      )
+      expect(
+        await rejectionOf(verifyHtmlOutput(withoutAlias, locale)),
+      ).toContain('Person sameAs')
+    })
+  }
+})
 
 async function writeOutputConfig(
   fixtureRoot: string,

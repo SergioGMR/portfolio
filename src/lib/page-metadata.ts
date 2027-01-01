@@ -61,6 +61,7 @@ export function createPerson(language: Language) {
       PROFESSIONAL_PROFILE.links.github,
       PROFESSIONAL_PROFILE.links.linkedin,
       PROFESSIONAL_PROFILE.links.twitter,
+      PROFESSIONAL_PROFILE.links.manfred,
     ],
   }
 }
